@@ -619,16 +619,26 @@ building the counterparty layer is in [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEED
 The longer write-up, with a proposed API for each item, is
 [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md). The short version:
 
-- There is no first-class simulated-user / counterparty LLM primitive, no separate seed for
-  an environment-side model, no transcript replay, and no bill-to-environment cost center.
-  Barrel implements negotiation in `barrel_sim/negotiate.py` and phrasing in `barrel_sim/voice.py`.
+- **Several agents in one world.** Plural 0.25.0 has parties (seats, `turn()`, `observe(seat)`,
+  per-seat scores), but a Benchmark refuses them. Our spike in `spikes/multiagent/` also found these
+  problems:
+  - A shared party on `Runtime.local()` can't start.
+  - Every seat's actions run one at a time behind one host lock.
+  - "Simultaneous" moves are first come, first served.
+  - A seat that stops can deadlock the others while the Trial reports success.
+  - A Verifier can't see per-seat cost.
+
+  The feedback doc proposes the shared primitives Barrel needs: a message board, a tick scheduler,
+  per-seat state, an order book, contracts, a ledger, an event bus, counterparty seats and
+  reputation. It also proposes a seat-aware Benchmark scoring scheme.
+- There is no first-class counterparty primitive, no transcript replay, and no bill-to-environment
+  cost center. `ChatRequest` now has `seed` and `response_format`, but gateway support is unverified.
+  Barrel implements negotiation in `barrel_sim/negotiate.py`.
 - `click` is imported by the CLI but not declared as a dependency, so it is pinned in `pyproject.toml`.
-- Apps in one Environment can't share state. `barrel_sim/registry.py` shares one in-process World, which relies on AppHost resetting Apps in order in one process.
-- When action names clash, Plural prefixes them (`sales__status`), so tool names depend on which other Apps are present. Some names are reserved App hooks (`call` cannot be an `@action`).
+- Apps can't call each other. `Environment.on_step` covers cross-App effects, and `barrel_sim/registry.py` still shares one in-process World.
+- When action names clash, Plural prefixes them (`sales__status`). `call` is a reserved hook. `observe` and `turn` aren't reserved, so an action with one of those names silently replaces the hook.
 - The 53 tools trigger a "that is a lot for one model" warning. Agents can narrow them with `tools:` / `exclude:`.
-- Harness objects are frozen pydantic models, so per-run settings come from `agent.harness_config`.
-- A wrong argument name fails quietly unless the Harness reads `info["error"]`.
-- There is one Agent per run, with no co-founder or simulated-user seats.
+- Wrong argument names now come back as precise errors (fixed in 0.25.0).
 - There is no top-level `plural validate`. Validate per kind instead.
 - `score_range` is enforced, so dollar scores need an explicit wide range and a cap.
 

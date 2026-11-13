@@ -1,0 +1,34 @@
+# Multi-agent spike on plural 0.25.0 (13 Nov 2026)
+
+Throwaway probe, not part of Barrel. Two seats share one episode through `Party(min=2, max=2,
+isolation="shared")` on `Runtime.local()`. The box has no Docker, so the default `isolated` party
+could not be tried. There is no model key either: each seat runs `seat_harness/`, a stub Harness
+with fixed probe moves and no model, and timings come from its own wall clock. The Apps are in
+`spike_env.py`:
+
+- `Market` holds a message board, a `negotiate(seconds)` action that sleeps to stand in for an
+  environment-side LLM counterparty call, and an `end_week` barrier.
+- `ShadowObserve` is a probe App.
+
+```bash
+PATCH_LOCAL=1 ../../.venv/bin/python run_spike.py lock|roundrobin|simultaneous|quit|slow|badargs|refusals
+```
+
+`PATCH_LOCAL=1` works around finding 1. Without it every party run fails on this box.
+
+| # | Experiment | What happened | Verdict |
+|---|---|---|---|
+| 1 | Any party on `Runtime.local()`, unpatched | 1st run: `harness exited with code 1: Harness file not found: harness.py`. 2nd run: `Could not prepare the seats' folders: FileExistsError: '/workspace/seats/seat_1'`. Seat setup in `execution/seats.py` passes absolute `/workspace/seats` and `/workspace/.seat-stage` in argv, but `LocalProvider.exec` (`sandbox/local.py:117-149`) maps only `cwd` into its temp root. The seat folders therefore land on the real host filesystem, empty, and are never cleaned up. | **Bug.** A shared party on the local Runtime, which the docs recommend "to try a party quickly", cannot run. |
+| 2 | `lock`: both seats call `negotiate(seconds=4)` at t≈0 | seat_2 held the host from 587.49 to 591.49 and seat_1 from 591.50 to 595.50. Their wall times were 4.3 s and **8.4 s**. | All actions run one at a time behind the App host's single `RLock` (`apps/daemon.py:498-526`). A slow action blocks every seat. |
+| 3 | `simultaneous`: `turn()` returns both seats | Same result: seat_2's 4 s call took 8.5 s. The second mover saw the first mover's effects. | Returning several seats from `turn()` means "either may go next". There is no simultaneous commit. |
+| 4 | `slow`: seat_1 `negotiate(45 s)`, seat_2 `post` 1 s later | seat_2's trivial `post` took **44.2 s**. The 45 s action finished with no error, even though `@action` has a 30 s default `timeout_seconds`. | A custom Harness's `environment.step` has no timeout (`harness/interface.py:375-390`). Only the built-in loop applies `timeout_seconds` (`native_runner.py:847-861`), and the host never enforces it. |
+| 5 | `quit`, round-robin: seat_2 returns at once (what the built-in loop does on a reply with no tool call) | seat_1 waited in `wait_for_turn()` until the hard kill at `max_seconds=25`, so its own transcript was never written. The Trial still reported **`succeeded`**, `stop_reason: agent_finished`, `turns: 0`, score 1000 for both seats. seat_1's `harness execution timed out` shows up only in `seats[0].error_message`. | Silent deadlock. The Trial-level status hides it. |
+| 6 | `badargs`: `post(chanel=...)` | `invalid arguments for 'post': channel: Missing required argument; chanel: Unexpected keyword argument` | Old feedback item 6 is fixed at the host. |
+| 7 | `badargs`: `@action def observe(...)` on an App | `plural` accepted it. Each seat's turn view became the action's return value (`{"text": "action observe ran"}`), and the model saw `observe` as a tool. | `observe`, `turn` and `step_info` are hooks, but they are missing from `_LIFECYCLE` (`apps/base.py:27`), so an action can silently replace the per-seat view. |
+| 8 | Any experiment: per-step overhead | Each `environment.step` or `turn` poll took **≈0.33-0.37 s**, because each one spawns a `python -m plural.apps.daemon` subprocess. | Barrel's ~364 weeks × ~8 actions add up to ≈17 min of pure overhead per seat, all of it serialized. |
+| 9 | Verifier in a party | `episode.usage` was `turns=4..6, cost_usd=None` with 10 steps. In a party it is not a per-seat figure (see feedback M7). Steps carry `seat` (dicts in `episode.trajectory`). | Per-seat cost is not visible to a Verifier. |
+| 10 | `refusals` | (a) Benchmark: `Task 'spike-refusal' is played by several Agents at once. Benchmarks for several Agents are coming soon`. (b) Isolated party on local: refused when the Task is built. (c) A 3-seat party on a 2-seat Environment: refused when the Job is built. | As documented. |
+| 11 | Ordering across repeated runs | The same seeds and stub moves gave different interleavings: seat_2 went first in `lock`, seat_1 in `simultaneous` and `roundrobin`. | Even with seeded worlds and rule-based counterparties, a party episode is not reproducible unless the Environment imposes the order itself. |
+
+Each run's raw output went to `/tmp/spikeout/*.json` and its Job store to `/tmp/spike-*`. Neither is
+committed.

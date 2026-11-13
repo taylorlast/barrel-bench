@@ -1,0 +1,4 @@
+name: seat-stub
+version: 0.0.1
+description: Spike-only stub seat (no model). Probes party plumbing.
+python: harness.py:SeatStub
