@@ -495,7 +495,7 @@ score = min($100M, max($0, EV − model cost_usd) × share_of_horizon_played)
 - **Break-even is $2,000,000**, the seed money. Anything below it destroyed value.
 - **Insolvency:** the company is liquidated, with a 50% haircut on inventory and equipment and no brand value. The score is that liquidation value, which is often $0.
 - **Stopping early:** EV is scaled by the share of weeks played, so quitting on day one never "banks" the $2M.
-- **Range:** each Benchmark declares `score_range: [0, 100000000]` and `success_threshold: null`, because there is no pass/fail line, only more or less money. Plural 0.25.0 treats an out-of-range score as an infrastructure error, so the Verifier caps at $100M. Calibration runs end between −$0.5M and $4.5M, more than 20× below the cap.
+- **Range:** Benchmarks rank on `net_ev_usd` as a `number` metric (plural 0.36+), capped at $100M. Calibration runs end between −$0.5M and $4.5M, more than 20× below the cap. Two pass_fail gates ensure agents make progress: `compliance_pass` (no vetoes) and `played_any_weeks`.
 
 ### ⛔ Vetoes: score $0, whatever the money
 
@@ -553,9 +553,9 @@ uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.
 
 | Agent | Harness | Notes |
 |---|---|---|
-| `notebook-operator` | distillery-operator, `context: notebook` | needs a model key |
-| `summary-operator` | distillery-operator, `context: summary` | needs a model key |
-| `window-operator` | distillery-operator, `context: window` | needs a model key |
+| `notebook-operator` | distillery-operator, `memory_mode: notebook` | needs a model key |
+| `summary-operator` | distillery-operator, `memory_mode: summary` | needs a model key |
+| `window-operator` | distillery-operator, `memory_mode: window` | needs a model key |
 | `native-model` | Plural built-in loop | needs a model key |
 | `mock-operator` | distillery-operator + mock model | **smoke test only**; not in any Benchmark |
 
@@ -640,6 +640,7 @@ The longer write-up, with a proposed API for each item, is
 - The 53 tools trigger a "that is a lot for one model" warning. Agents can narrow them with `tools:` / `exclude:`.
 - Wrong argument names now come back as precise errors (fixed in 0.25.0).
 - There is no top-level `plural validate`. Validate per kind instead.
-- `score_range` is enforced, so dollar scores need an explicit wide range and a cap.
+- In plural 0.36+, Benchmarks can rank on a `number` metric like `net_ev_usd`; pass_fail gates still control pass/fail status.
+- The `harness_config.context` key is reserved for Plural's context policies; Barrel uses `memory_mode` instead.
 
 <p align="center"><sub>Drink responsibly. Simulate irresponsibly. 🥃</sub></p>

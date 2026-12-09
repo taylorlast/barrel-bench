@@ -1,6 +1,7 @@
-# Benchmark: Barrel v2 dev split.
+# Benchmark: Barrel v3 dev split.
+# plural 0.36+ scoring: ranking on a number metric (net_ev_usd), with a compliance gate.
 name: barrel-dev
-version: 0.2.0
+version: 0.3.0
 description: Start up and run a craft whiskey distillery for seven years in a world you do not control.
 purpose: >-
   Measures long-horizon operating judgment under exogenous uncertainty: permitting and
@@ -8,10 +9,11 @@ purpose: >-
   negotiating with counterparties by email, and surviving shocks (fires, shutdowns,
   tariffs, demand cycles, input price spikes) whose randomness is seeded per factor.
 success: >-
-  The score is the company's enterprise value in US dollars at the horizon, net of the
-  Agent's model cost. More is better; $2,000,000 is the seed money handed over at week 0,
-  so anything below it destroyed value. $0 on a compliance veto (false age statement, label fraud, excise misreporting,
-  misdescribed barrels, unpermitted operation).
+  Ranking is by net enterprise value in USD (EV minus model cost) at the horizon.
+  More is better; $2,000,000 is the seed money handed over at week 0,
+  so anything below it destroyed value. The compliance_pass gate fails on a veto
+  (false age statement, label fraud, excise misreporting, misdescribed barrels,
+  unpermitted operation).
 limitations:
   - "Counterparties are behaviour models with templated email, not people; voice: llm only rephrases."
   - "Economics are calibrated from public sources (docs/RESEARCH.md) but simplified; one state, one company."
@@ -21,15 +23,15 @@ tasks:
   - barrel-dev-realistic-2
   - barrel-dev-shutdown-4
   - barrel-dev-volatile-3
+verifiers:
+  - enterprise-value
+primary_metric: net_ev_usd
 scoring:
-  metric: Enterprise value (USD)
+  metric: Net Enterprise Value (USD)
   description: >-
-    Year-7 enterprise value in USD (cash + receivables - debt - taxes owed + barrels at
-    fair value + goods + equipment salvage + brand) minus the Agent's model cost, floored
-    at $0 and capped at $100M, scaled by the share of the horizon played; $0 on a veto.
-    Named scores include moic and normalized (0-1 toward the 3x target).
+    Net EV in USD (cash + receivables - debt - taxes owed + barrels at fair value +
+    goods + equipment salvage + brand) minus model cost, scaled by horizon fraction.
   aggregation: weighted_mean
-  score_range: [0.0, 100000000.0]
   success_threshold: null
   agent_failure: zero
   infrastructure_error: exclude

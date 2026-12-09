@@ -7,10 +7,43 @@ counterparties generated fresh each run. It covers what that's like on Plural to
 the shared primitives those agents need, starting with a message board (Part B), and how to
 score them (Part C).
 
-- **Version.** Written against **plural 0.25.0**. `pip index versions plural` on 13 Nov 2026 shows
-  0.25.0 is still the latest. All line numbers refer to the installed wheel
-  (`.venv/lib/python3.12/site-packages/plural/`).
-  - The checkout at `/workspace/plural-bench/repo` is 0.22.0. It differs, so don't use its line numbers.
+---
+
+## 0.39.0 Update (Dec 2026)
+
+**Barrel now runs on plural 0.39.0.** Key changes from the upgrade:
+
+### Fixed in 0.39.0
+- **Item 5: `click` is now declared.** Plural 0.39.0 declares `click>=8.1` as a dependency.
+  Barrel no longer needs to pin it separately.
+
+### Breaking changes we adapted to
+- **Verifier API (0.35):** `kind: deterministic` → `type: code`, `check:` → `run:`,
+  returns `VerifierOutput(checks={...})` instead of `score/scores`.
+- **Scoring model (0.36):** Plural computes score from pass/fail and scale checks only;
+  `number` checks carry metrics. Benchmarks can rank on a `number` `primary_metric`.
+  Barrel now ranks on `net_ev_usd` as a number metric, with `compliance_pass` and
+  `played_any_weeks` as pass/fail gates.
+- **Rewards removed from evaluation (0.33):** The `reward:` hook is gone from evaluation Jobs;
+  rewards only exist in training mode.
+- **harness_config.context conflict (0.27):** Plural's context policies reserve `harness_config.context`.
+  Barrel's harness renamed `context` → `memory_mode` to avoid the conflict.
+
+### New features adopted
+- **Durable runs with checkpoints (0.27):** Available but not yet used by Barrel.
+- **plural.sim.Persona (0.27):** Available for counterparties but not yet adopted; Barrel
+  still uses `Client.chat()` with its own clamping logic.
+- **Environment clock/horizon (0.27):** Available but not yet adopted.
+- **Benchmark validation probes (0.28):** `played_any_weeks` gate added so do-nothing/echo
+  agents correctly fail.
+
+### Still open
+Most multi-agent items (M1–M16) remain open. The single-agent Barrel works well on 0.39.0.
+
+---
+
+- **Version.** This section written against **plural 0.39.0** (9 Dec 2026). The original
+  feedback below was written against 0.25.0. Line numbers from 0.25.0 may no longer apply.
 - **Evidence labels.**
   - **[source]**: read in the 0.25.0 code.
   - **[spike]**: reproduced by `spikes/multiagent/` (results in `spikes/multiagent/RESULTS.md`).
@@ -59,7 +92,7 @@ Severity is for multi-agent Barrel:
 | 2 | No seed for env-side model calls | **Partly fixed**: `ChatRequest.seed` exists and `App.seed`/`App.rng` are new; gateway support unverified | Med | Named RNG streams; document gateway seed support |
 | 3 | No transcript log or replay for env-side model calls | Open | High | `Client.chat(record=, replay_from=)` (P11) |
 | 4 | Env-side model cost is invisible to scoring | Open, **worse in a party** (see M6) | High | `bill_to=` and split usage |
-| 5 | `click` is imported but not declared | Open [spike: a fresh install fails] | Low | Declare `click` |
+| 5 | `click` is imported but not declared | **Fixed in 0.39.0**: plural declares `click>=8.1` | n/a | Done |
 | 6 | A wrong argument name fails silently | **Fixed** in the host and the built-in loop [spike]; a custom Harness must still read `info["error"]` | Low | Done; optionally raise in `HarnessStep` |
 | 7 | Apps can't share state | **Partly fixed**: `Environment.on_step` + `AppHandle` give cross-App effects; actions still can't call another App | Med | `env.store` / `depends_on` (P3) |
 | 8 | Reserved hook names steal action names | Open, and see M10 | Med | One reserved list, documented |

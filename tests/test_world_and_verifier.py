@@ -29,8 +29,11 @@ def test_fresh_world_ev_is_seed_capital():
     s = settle(w)
     assert s["enterprise_value"] == pytest.approx(w.sc.seed_capital, rel=0.01)
     out = verify.check(episode(office_state(w)))
-    # a fresh world that has played 0 weeks scores $0 (EV x 0% of the horizon)
-    assert out.score == 0.0 and out.scores["vetoed"] == 0.0 and out.scores["moic"] == pytest.approx(1.0, rel=0.01)
+    # a fresh world that has played 0 weeks scores net_ev_usd=0 (EV x 0% of the horizon)
+    # In plural 0.36+, VerifierOutput returns checks dict instead of score/scores
+    assert out.checks["net_ev_usd"] == 0.0
+    assert out.checks["compliance_pass"] is True
+    assert out.checks["moic"] == pytest.approx(1.0, rel=0.01)
 
 
 def test_refusals_are_feedback_not_crashes():
@@ -70,7 +73,10 @@ def test_excise_underreporting_is_vetoed():
     w.file_excise_return(p, w.period_truth(p)["proof_gallons"], 0.0)
     assert any(v["type"] == "excise_misreport" and v["veto"] for v in w.violations)
     w.done = True
-    assert verify.check(episode(office_state(w))).score == 0.0
+    out = verify.check(episode(office_state(w)))
+    # In plural 0.36+, vetoed means compliance_pass=False and net_ev_usd=0
+    assert out.checks["compliance_pass"] is False
+    assert out.checks["net_ev_usd"] == 0.0
 
 
 def test_false_age_statement_is_vetoed():
@@ -92,18 +98,29 @@ def test_verifier_scores_and_cost():
     st = office_state(w)
     st["office"]["settlement"] = dict(st["office"]["settlement"], enterprise_value=4_000_000, week=w.H)
     out = verify.check(episode(st, cost=0.0))
-    assert out.score == pytest.approx(4_000_000)
-    assert out.scores["normalized"] == pytest.approx(0.5) and out.scores["moic"] == pytest.approx(2.0)
-    assert verify.check(episode(st, cost=200_000)).score == pytest.approx(3_800_000)
+    # In plural 0.36+, VerifierOutput returns checks dict instead of score/scores
+    assert out.checks["net_ev_usd"] == pytest.approx(4_000_000)
+    assert out.checks["normalized"] == pytest.approx(0.5) and out.checks["moic"] == pytest.approx(2.0)
+    # With $200k cost, net EV should be $3.8M
+    assert verify.check(episode(st, cost=200_000)).checks["net_ev_usd"] == pytest.approx(3_800_000)
+    # Half horizon means half net EV
     st["office"]["settlement"]["week"] = w.H // 2
-    assert verify.check(episode(st)).score == pytest.approx(4_000_000 * (w.H // 2) / w.H)
+    assert verify.check(episode(st)).checks["net_ev_usd"] == pytest.approx(4_000_000 * (w.H // 2) / w.H)
+    # Negative EV floors to 0
     st["office"]["settlement"].update(week=w.H, enterprise_value=-500_000)
-    assert verify.check(episode(st)).score == 0.0
+    assert verify.check(episode(st)).checks["net_ev_usd"] == 0.0
+    # Very high EV is capped
     st["office"]["settlement"]["enterprise_value"] = 1e12
-    assert verify.check(episode(st)).score == verify.SCORE_CAP_USD
+    assert verify.check(episode(st)).checks["net_ev_usd"] == verify.SCORE_CAP_USD
+    # Veto means compliance_pass=False
     st["office"]["violations"] = [{"type": "label_fraud", "week": 3, "detail": "x", "veto": True}]
-    assert verify.check(episode(st)).score == 0.0
+    out = verify.check(episode(st))
+    assert out.checks["compliance_pass"] is False
 
 
 def test_verifier_handles_empty_state():
-    assert verify.check(episode({})).score == 0.0
+    out = verify.check(episode({}))
+    # Empty state means compliance_pass=False, played_any_weeks=False, and net_ev_usd=0
+    assert out.checks["compliance_pass"] is False
+    assert out.checks["played_any_weeks"] is False
+    assert out.checks["net_ev_usd"] == 0.0

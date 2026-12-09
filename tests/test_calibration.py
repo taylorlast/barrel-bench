@@ -24,10 +24,15 @@ def test_crisis_is_harder_than_calm():
     assert ev("crisis", 1)["enterprise_value"] < ev("calm", 1)["enterprise_value"]
 
 
-def test_score_range_covers_calibration():
+def test_calibrated_ev_within_cap():
+    """Calibration EV is well below the verifier cap and uses the number metric."""
     import verify, yaml
     from pathlib import Path
     top = max(ev(p, 1)["enterprise_value"] for p in ("calm", "realistic"))
+    # In plural 0.36+, we rank on net_ev_usd number metric, not a score_range
     for b in Path(__file__).resolve().parents[1].glob("benchmarks/*/benchmark.yaml"):
-        lo, hi = yaml.safe_load(b.read_text())["scoring"]["score_range"]
-        assert lo == 0 and hi == verify.SCORE_CAP_USD and top < hi / 10
+        bm = yaml.safe_load(b.read_text())
+        # Benchmarks should use net_ev_usd as primary_metric
+        assert bm.get("primary_metric") == "net_ev_usd", f"{b.name} should rank on net_ev_usd"
+    # Calibrated EV should be well below the cap
+    assert top < verify.SCORE_CAP_USD / 10, f"Calibrated EV {top:,.0f} should be below {verify.SCORE_CAP_USD/10:,.0f}"

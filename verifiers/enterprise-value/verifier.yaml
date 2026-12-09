@@ -1,10 +1,81 @@
 # Verifier: enterprise value against dollar thresholds, with compliance vetoes.
-# score = enterprise value in USD net of model cost, floored at 0, capped at $100M, scaled
-# by the share of the horizon played; $0 on a veto (false age, label fraud, excise misreporting,
-# misdescribed barrels, operating without permits). See verify.py.
+# See verify.py for details.
+#
+# In plural 0.36+, `number` checks carry metrics that don't enter the computed score;
+# a Benchmark can rank on a number metric like `net_ev_usd` via `primary_metric`.
+# Gates (pass_fail checks) control pass/fail status. Barrel's score comes from
+# net_ev_usd ranking, with compliance_pass as a hard gate.
 name: enterprise-value
-version: 0.1.0
-kind: deterministic
-check: verify.py:check
-reward: verify.py:reward
-weight: 1
+version: 0.2.0
+type: code
+run: verify.py:check
+checks:
+  - name: compliance_pass
+    pass_fail: true
+    gate: true
+    description: No fatal compliance violations (false age, label fraud, excise misreport, misdescribed barrels, unpermitted operation).
+  - name: played_any_weeks
+    pass_fail: true
+    gate: true
+    description: At least some simulated weeks were played (do-nothing agents fail).
+  - name: net_ev_usd
+    number: true
+    direction: higher
+    description: Enterprise value minus model cost (dollars), scaled by horizon fraction.
+  - name: enterprise_value_usd
+    number: true
+    direction: higher
+    description: Raw enterprise value before model cost deduction.
+  - name: moic
+    number: true
+    direction: higher
+    description: Multiple on invested capital (net EV / seed).
+  - name: normalized
+    number: true
+    direction: higher
+    description: Normalized score 0-1 toward target MOIC.
+  - name: weeks_played
+    number: true
+    description: Simulated weeks completed.
+  - name: horizon_fraction
+    number: true
+    description: Fraction of horizon completed (1.0 = full run).
+  - name: token_cost_usd
+    number: true
+    description: Agent model cost.
+  - name: cash_usd
+    number: true
+    description: Final cash balance.
+  - name: debt_usd
+    number: true
+    description: Final debt balance.
+  - name: barrel_fair_value_usd
+    number: true
+    description: Fair value of barrel inventory.
+  - name: brand_value_usd
+    number: true
+    description: Brand value (2x trailing revenue).
+  - name: insolvent
+    number: true
+    description: Whether the company went insolvent (1) or not (0).
+  - name: compliance_notices
+    number: true
+    description: Non-fatal compliance notices.
+  - name: penalties_usd
+    number: true
+    description: Total penalties paid.
+  - name: late_filings
+    number: true
+    description: Number of late filings.
+  - name: barrels_filled
+    number: true
+    description: Total barrels filled.
+  - name: bottles_sold
+    number: true
+    description: Total bottles sold.
+  - name: covenant_breaches
+    number: true
+    description: Covenant breaches.
+  - name: weeks_to_first_sale
+    number: true
+    description: Weeks until first sale (-1 if none).

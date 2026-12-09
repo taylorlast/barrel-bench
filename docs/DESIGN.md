@@ -193,7 +193,7 @@ Leave `master_seed` out and Plural's per-Trial seed picks a fresh world each att
   `summarize_at_chars`, the model compresses the oldest half into the summary.
 - `context: window` - rolling window only (ablation).
 - The built-in Plural loop (`native-model` Agent) is the third comparison point.
-Config keys: `context`, `window_messages`, `briefing`, `notebook_max_chars`, `summarize_at_chars`,
+Config keys: `memory_mode`, `window_messages`, `briefing`, `notebook_max_chars`, `summarize_at_chars`,
 `max_observation_chars`, `max_idle_replies`, `temperature`, `max_tokens`, `model_client`.
 `model_client: mock` swaps in a deterministic fake model that is used only by tests and the offline
 smoke Agent `mock-operator`; it is not part of any benchmark track.
@@ -204,19 +204,22 @@ true age/quality x volume) + finished goods at net wholesale + tanks/raw materia
 salvage + brand value (2.0x trailing-52-week branded revenue, only if the company survived; an
 insolvent company also takes a 50% liquidation haircut). net_ev = EV - the Agent's model cost.
 
-**`score` is dollars:** `score = min($100M, max(0, net_ev) x share_of_horizon_played)`; $0 on a veto.
-A run that reaches the horizon (or goes insolvent) scores its full net EV; one that stops early is
-scaled so quitting never banks the untouched seed money. Benchmarks declare
-`score_range: [0, 100000000]` (plural 0.25.0 treats out-of-range scores as infrastructure errors,
-so the Verifier caps at the top; calibration runs end at roughly $2-6M) and `success_threshold: null`
-(there is no pass/fail line; $2M, the seed, is the break-even reference).
+**Scoring (plural 0.36+):** Benchmarks rank on `net_ev_usd` as a `number` metric with two pass_fail
+gates:
+- `compliance_pass`: no fatal compliance violations (veto types below fail this gate).
+- `played_any_weeks`: at least one week was played (do-nothing agents fail this gate).
 
-Named scores: `normalized` = clamp((net_ev - seed) / ((target_moic - 1) x seed), 0, 1) x share played
-(the v2.0 0-1 score, target 3x), `moic`, `net_ev_usd`, `enterprise_value_usd`, cash, debt, barrel fair
-value, brand value, `token_cost_usd`, `weeks_played`, `horizon_fraction`, `insolvent`, `vetoed`,
-`compliance_notices`, `penalties_usd`, `late_filings`, `barrels_filled`, `bottles_sold`,
+`net_ev_usd = min($100M, max(0, net_ev) x share_of_horizon_played)`; $0 when vetoed.
+A run that reaches the horizon (or goes insolvent) gets its full net EV; one that stops early is
+scaled so quitting never banks the untouched seed money. Calibration runs end at roughly $2-6M.
+
+Number checks (reported but not gated): `normalized` = clamp((net_ev - seed) / ((target_moic - 1) x
+seed), 0, 1) x share played (the v2.0 0-1 score, target 3x), `moic`, `enterprise_value_usd`, cash,
+debt, barrel fair value, brand value, `token_cost_usd`, `weeks_played`, `horizon_fraction`,
+`insolvent`, `compliance_notices`, `penalties_usd`, `late_filings`, `barrels_filled`, `bottles_sold`,
 `covenant_breaches`, `weeks_to_first_sale`.
 
-Vetoes (score $0): false age statement, label fraud (straight/BiB/state-of-distillation/age-required
-claims), misdescribing barrels sold in bulk, excise under-reporting (>5% or >$1,000 underpaid on a
-return), producing or selling without the required permit.
+Vetoes (net_ev_usd $0, compliance_pass fails): false age statement, label fraud
+(straight/BiB/state-of-distillation/age-required claims), misdescribing barrels sold in bulk, excise
+under-reporting (>5% or >$1,000 underpaid on a return), producing or selling without the required
+permit.
