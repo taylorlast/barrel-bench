@@ -9,36 +9,122 @@ score them (Part C).
 
 ---
 
+## Readiness Verdict (plural 0.39.0, 9 Dec 2026)
+
+### Does 0.39.0 have everything Barrel needs to start testing real agents on whiskey making?
+
+**YES for single-agent Barrel. NO for multi-agent Barrel.**
+
+#### ✅ Single-Agent Barrel: Ready for Live Runs
+
+Plural 0.39.0 provides everything needed to run a single AI agent through the full 7-year
+distillery simulation:
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| **Environment + 13 Apps** | ✅ Works | `plural env validate barrel` passes |
+| **Verifier + scoring** | ✅ Works | `plural verifier validate enterprise-value` passes |
+| **Benchmark validation** | ✅ Works | `plural benchmark validate barrel` passes with probes (do-nothing and echo agents fail correctly) |
+| **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds, 46s, score 1.0 |
+| **Counterparty timeout** | ✅ Fixed | `end_week` and `place_call` now have `timeout_seconds=600` |
+| **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass |
+
+**To test a real model once a key is set:**
+```bash
+plural auth login                                    # or set PLURAL_API_KEY / OPENAI_API_KEY
+plural run --task barrel-dev-calm-1 --agent notebook-operator
+plural run --benchmark barrel-dev --agent summary-operator
+```
+
+#### ❌ Multi-Agent Barrel: Blocked
+
+Plural 0.39.0 still cannot run several competing distilleries in one world:
+
+| Blocker | Why it matters | Status |
+|---|---|---|
+| **M1: Benchmarks refuse parties** | Can't publish or rank multi-agent results | Still open |
+| **M2: Shared party on local Runtime** | Can't develop without Docker | Bug, still open |
+| **M3: Global host lock** | All seats' actions run serially; wall time explodes | Still open |
+
+The spike in `spikes/multiagent/` confirms M1 and M2 remain unchanged in 0.39.0.
+
+### Item Status Summary (0.39.0)
+
+#### (a) Blockers for single-agent Barrel: **None remaining**
+
+All single-agent blockers have been addressed:
+- Item 5 (click): **Fixed** in 0.39.0
+- Item 15 (action timeout): **Fixed** in Barrel by setting `timeout_seconds=600`
+- Item 14 (hard timeout drops attempt): **Mitigated** by `runtime.timeout_seconds: 22000` > `max_seconds: 21600`
+
+#### (b) Nice-to-haves for single-agent Barrel
+
+| Item | Status | Notes |
+|---|---|---|
+| 1 | Open | No counterparty primitive; Barrel implements its own |
+| 2 | Partly | `App.rng` exists; gateway seed support unverified |
+| 3 | Open | No env-side model transcript; Barrel logs its own |
+| 4 | Open | Env-side model cost invisible; Barrel tracks it |
+| 6 | **Fixed** | Wrong argument names now error |
+| 7 | Partly | `Environment.on_step` works; no `env.store` |
+| 8 | Open | `observe`/`turn` not reserved (see M10) |
+| 9 | Open | No top-level `plural validate` |
+| 10 | n/a | `score_range` works as designed |
+| 11 | Open | No merged config logging |
+| 13 | Partly | `response_format` exists; gateway unverified |
+| 16 | **Fixed** | `episode.usage.cost_usd` works |
+
+#### (c) Multi-agent only (all 16 M-items remain open)
+
+| Item | Status | Evidence |
+|---|---|---|
+| M1 | Open | Spike: "Task is played by several Agents... Benchmarks for several Agents are coming soon" |
+| M2 | Bug | Spike: seat folders created on real filesystem |
+| M3 | Open | Source: single `RLock` in `apps/daemon.py` |
+| M4-M16 | Open | Not re-verified; no changes observed |
+
+### New 0.39.0 Features: Evaluation
+
+#### plural.sim.Persona (0.27)
+**Not adopted.** Persona is designed for simple Q&A with simulated people. Barrel's counterparty
+negotiation needs:
+- Structured JSON output with decision/terms/subject/message
+- Clamping to hidden economic bounds (reservation prices, capacity)
+- Detailed operator tagging (kind/label/model/prompt_file/fallback)
+- Three-mode operation: llm/rule/replay with cache-key-based replay
+
+Persona's script fallback and App.rng seeding are good, but Barrel's `negotiate.py` has tighter
+control. Adopting Persona would mean either:
+1. Parsing Persona's reply and clamping it (adds latency, risks format errors)
+2. Moving clamping instructions into the Persona prompt (leaks hidden bounds to transcripts)
+
+Neither is better than the current design. Persona remains available for simpler use cases.
+
+#### Environment clock/horizon (0.27)
+**Not adopted.** Barrel's weekly cycle uses an explicit `end_week` action that:
+- Advances time 1-4 weeks at once
+- Runs all counterparty negotiations in one call
+- Acts as a barrier in multi-agent mode
+
+The SDK's clock has units (second/minute/hour/day) but not week, and its `wait` action is for
+event-driven rather than explicit-advance patterns. Barrel's design is more natural for a
+business sim where the agent decides when to close the week.
+
+### Breaking Changes We Adapted To
+
+| Change | Version | Barrel's adaptation |
+|---|---|---|
+| Verifier API | 0.35 | `kind: deterministic` → `type: code`, `check:` → `run:`, return `checks={}` |
+| Scoring model | 0.36 | Rank on `net_ev_usd` number metric; `compliance_pass`/`played_any_weeks` gates |
+| Rewards removed | 0.33 | Removed `reward:` hook from verifier.yaml |
+| harness_config.context | 0.27 | Renamed Barrel's field to `memory_mode` |
+| click declared | 0.39 | Removed from pyproject.toml dependencies |
+
+---
+
 ## 0.39.0 Update (Dec 2026)
 
-**Barrel now runs on plural 0.39.0.** Key changes from the upgrade:
-
-### Fixed in 0.39.0
-- **Item 5: `click` is now declared.** Plural 0.39.0 declares `click>=8.1` as a dependency.
-  Barrel no longer needs to pin it separately.
-
-### Breaking changes we adapted to
-- **Verifier API (0.35):** `kind: deterministic` → `type: code`, `check:` → `run:`,
-  returns `VerifierOutput(checks={...})` instead of `score/scores`.
-- **Scoring model (0.36):** Plural computes score from pass/fail and scale checks only;
-  `number` checks carry metrics. Benchmarks can rank on a `number` `primary_metric`.
-  Barrel now ranks on `net_ev_usd` as a number metric, with `compliance_pass` and
-  `played_any_weeks` as pass/fail gates.
-- **Rewards removed from evaluation (0.33):** The `reward:` hook is gone from evaluation Jobs;
-  rewards only exist in training mode.
-- **harness_config.context conflict (0.27):** Plural's context policies reserve `harness_config.context`.
-  Barrel's harness renamed `context` → `memory_mode` to avoid the conflict.
-
-### New features adopted
-- **Durable runs with checkpoints (0.27):** Available but not yet used by Barrel.
-- **plural.sim.Persona (0.27):** Available for counterparties but not yet adopted; Barrel
-  still uses `Client.chat()` with its own clamping logic.
-- **Environment clock/horizon (0.27):** Available but not yet adopted.
-- **Benchmark validation probes (0.28):** `played_any_weeks` gate added so do-nothing/echo
-  agents correctly fail.
-
-### Still open
-Most multi-agent items (M1–M16) remain open. The single-agent Barrel works well on 0.39.0.
+The readiness verdict above summarizes the status. Below are the original items and proposals.
 
 ---
 

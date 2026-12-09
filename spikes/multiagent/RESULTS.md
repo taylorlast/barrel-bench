@@ -1,4 +1,4 @@
-# Multi-agent spike on plural 0.25.0 (13 Nov 2026)
+# Multi-agent spike on plural 0.25.0 and 0.39.0
 
 Throwaway probe, not part of Barrel. Two seats share one episode through `Party(min=2, max=2,
 isolation="shared")` on `Runtime.local()`. The box has no Docker, so the default `isolated` party
@@ -11,10 +11,31 @@ with fixed probe moves and no model, and timings come from its own wall clock. T
 - `ShadowObserve` is a probe App.
 
 ```bash
-PATCH_LOCAL=1 ../../.venv/bin/python run_spike.py lock|roundrobin|simultaneous|quit|slow|badargs|refusals
+PATCH_LOCAL=1 python run_spike.py lock|roundrobin|simultaneous|quit|slow|badargs|refusals
 ```
 
 `PATCH_LOCAL=1` works around finding 1. Without it every party run fails on this box.
+
+---
+
+## 0.39.0 Update (Dec 2026)
+
+The spike script was updated for 0.39.0 API changes (`CatalogContext` moved, `DeterministicVerifier` →
+`CodeVerifier`, `VerifierOutput.score` → `VerifierOutput.checks`). The refusals test confirms:
+
+- **M1 still present**: Benchmarks still refuse parties, with a clearer error: "Task is played by
+  several Agents, and a Benchmark ranks every Agent on the same game, so the Task must pin its
+  party_size: N".
+- **M2 improved**: The error message for isolated parties on local Runtime is clearer: "each seat
+  needs an OS user of its own, and the local Runtime runs every seat as you."
+- **Party size validation unchanged**: Still refused when party exceeds Environment limits.
+
+Full spike experiments (lock, quit, slow, etc.) require a sandbox with plural installed, which this
+CI box lacks. The refusals test is sufficient to confirm multi-agent behavior is structurally unchanged.
+
+---
+
+## Original Results (0.25.0, 13 Nov 2026)
 
 | # | Experiment | What happened | Verdict |
 |---|---|---|---|

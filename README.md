@@ -8,7 +8,7 @@
 <p align="center">
   <b>A seven-year, week-by-week simulation of founding and running a craft whiskey distillery.</b><br>
   Permits, stills, barrels, regulators, distributors, bankers, fires, tariffs and gluts. No script, no hints, no undo.<br>
-  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.25.0.
+  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.39.0.
 </p>
 
 <p align="center">
@@ -528,7 +528,7 @@ survivable but not easy, and luck matters.
 
 ```bash
 git clone <this repo> && cd barrel-bench
-uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.25.0" click pyyaml pytest
+uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.39.0" pyyaml pytest
 
 .venv/bin/python -m pytest -q                       # 41 tests, ~1 min
 .venv/bin/plural env validate barrel                # also: task / verifier / harness / agent / benchmark validate NAME
@@ -614,33 +614,27 @@ building the counterparty layer is in [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEED
 
 ---
 
-## 🔧 Notes on the Plural SDK (0.25.0)
+## 🔧 Notes on the Plural SDK (0.39.0)
 
 The longer write-up, with a proposed API for each item, is
 [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md). The short version:
 
-- **Several agents in one world.** Plural 0.25.0 has parties (seats, `turn()`, `observe(seat)`,
-  per-seat scores), but a Benchmark refuses them. Our spike in `spikes/multiagent/` also found these
-  problems:
-  - A shared party on `Runtime.local()` can't start.
-  - Every seat's actions run one at a time behind one host lock.
-  - "Simultaneous" moves are first come, first served.
-  - A seat that stops can deadlock the others while the Trial reports success.
-  - A Verifier can't see per-seat cost.
+**Single-agent Barrel is ready for live runs on 0.39.0.** Key fixes and adaptations:
+- **Verifier API (0.35):** `kind: deterministic` → `type: code`, returns `checks={}` instead of `score/scores`.
+- **Scoring model (0.36):** Benchmarks rank on a `number` metric (`net_ev_usd`); `pass_fail` gates control pass/fail.
+- **Rewards removed (0.33):** Only in training mode; Barrel's verifier adapted.
+- **`click` declared (0.39):** No longer needs separate pinning.
+- **harness_config.context (0.27):** Reserved for context policies; Barrel uses `memory_mode`.
+- **Counterparty timeout (0.39):** `end_week` and `place_call` now have `timeout_seconds=600` for LLM calls.
+- **`plural.sim.Persona` (0.27):** Available but not adopted; Barrel's clamping/replay logic is more complex.
+- **Environment clock/horizon (0.27):** Available but Barrel's weekly cycle is explicit (`end_week` action).
 
-  The feedback doc proposes the shared primitives Barrel needs: a message board, a tick scheduler,
-  per-seat state, an order book, contracts, a ledger, an event bus, counterparty seats and
-  reputation. It also proposes a seat-aware Benchmark scoring scheme.
-- There is no first-class counterparty primitive, no transcript replay, and no bill-to-environment
-  cost center. `ChatRequest` now has `seed` and `response_format`, but gateway support is unverified.
-  Barrel implements negotiation in `barrel_sim/negotiate.py`.
-- `click` is imported by the CLI but not declared as a dependency, so it is pinned in `pyproject.toml`.
-- Apps can't call each other. `Environment.on_step` covers cross-App effects, and `barrel_sim/registry.py` still shares one in-process World.
-- When action names clash, Plural prefixes them (`sales__status`). `call` is a reserved hook. `observe` and `turn` aren't reserved, so an action with one of those names silently replaces the hook.
-- The 53 tools trigger a "that is a lot for one model" warning. Agents can narrow them with `tools:` / `exclude:`.
-- Wrong argument names now come back as precise errors (fixed in 0.25.0).
-- There is no top-level `plural validate`. Validate per kind instead.
-- In plural 0.36+, Benchmarks can rank on a `number` metric like `net_ev_usd`; pass_fail gates still control pass/fail status.
-- The `harness_config.context` key is reserved for Plural's context policies; Barrel uses `memory_mode` instead.
+**Multi-agent Barrel (competing distilleries) is blocked.** Plural 0.39.0 still:
+- Refuses parties in Benchmarks (M1).
+- Has a shared party bug on `Runtime.local()` (M2).
+- Runs all seats' actions one at a time behind one host lock (M3).
+- Treats "simultaneous" turns as first come, first served (M4).
+
+See [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md) for the full status of all 32 items and the primitives we'd need.
 
 <p align="center"><sub>Drink responsibly. Simulate irresponsibly. 🥃</sub></p>

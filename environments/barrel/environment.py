@@ -106,7 +106,7 @@ class Office(App[OfficeState]):
         open decisions, what happened last week, and the next filing and reply deadlines."""
         return R.briefing(self._w())
 
-    @action
+    @action(timeout_seconds=600)
     def end_week(self, weeks: int = 1) -> dict[str, Any]:
         """Close the week (1-4 weeks at once). Deliveries land, permits progress, whiskey ages,
         customers buy, counterparties act, payroll/rent/loans are paid, then the next briefing is
@@ -466,7 +466,7 @@ class Contacts(_Attached):
 class Phone(_Attached):
     """Calls. Some people pick up; bureaucratic counterparties often ask you to write."""
 
-    @action
+    @action(timeout_seconds=600)
     def place_call(self, party_id: str, topic: str, notes: str = "") -> dict[str, Any]:
         """Call a party (id from contacts). topic: check_in, status, relationship,
         negotiate, counter, pitch, quote, complaint or thanks. A verbal counter on an
