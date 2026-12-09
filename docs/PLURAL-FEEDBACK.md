@@ -25,9 +25,14 @@ distillery simulation:
 | **Environment + 13 Apps** | ✅ Works | `plural env validate barrel` passes |
 | **Verifier + scoring** | ✅ Works | `plural verifier validate enterprise-value` passes |
 | **Benchmark validation** | ✅ Works | `plural benchmark validate barrel` passes with probes (do-nothing and echo agents fail correctly) |
-| **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds, 46s, score 1.0 |
+| **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds in 46s |
 | **Counterparty timeout** | ✅ Fixed | `end_week` and `place_call` now have `timeout_seconds=600` |
 | **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass |
+
+**Smoke trial results (mock-operator on barrel-dev-calm-1):**
+- **Gates:** score = 1.0, meaning both `compliance_pass` and `played_any_weeks` gates passed
+- **Ranking metric:** `net_ev_usd` = $1,928,000 (on $2M seed capital, week 45 of 364)
+- Agents are ranked by `net_ev_usd`; the score indicates gate pass/fail only
 
 **To test a real model once a key is set:**
 ```bash

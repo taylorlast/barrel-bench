@@ -435,7 +435,7 @@ Generate Tasks from the command line:
 python scripts/new_task.py barrel-test-7 --seed 7 --preset volatile --split test \
     --factor demand.volatility=2.0 --factor fire.enabled=false \
     --shock '{"week": 100, "event": "warehouse_fire", "share": 0.3}'
-python scripts/new_task.py --all        # rewrite the standard 10 Tasks
+python scripts/new_task.py --all        # rewrite the standard 14 Tasks
 ```
 
 or from Python, with `barrel_sim.Scenario.from_dict({...})` and `barrel_sim.World(scenario)`.
@@ -530,7 +530,7 @@ survivable but not easy, and luck matters.
 git clone <this repo> && cd barrel-bench
 uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.39.0" pyyaml pytest
 
-.venv/bin/python -m pytest -q                       # 41 tests, ~1 min
+.venv/bin/python -m pytest -q                       # 70 tests, ~1 min
 .venv/bin/plural env validate barrel                # also: task / verifier / harness / agent / benchmark validate NAME
 
 # Offline smoke run, no model key (deterministic mock model; scores ~$0 by design)
@@ -549,7 +549,7 @@ uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.
 | Benchmark | Tasks |
 |---|---|
 | `barrel-dev` | `barrel-dev-calm-1`, `barrel-dev-realistic-2`, `barrel-dev-volatile-3`, `barrel-dev-shutdown-4` (a 10-week shutdown during permitting) |
-| `barrel` (test) | `barrel-test-realistic-101`, `-102`, `barrel-test-volatile-103`, `barrel-test-crisis-104`, `barrel-test-fire-105` (random fire off, a 30% fire at week 150), `barrel-test-boom-106` (boom, then a glut at week 120) |
+| `barrel` (test) | `barrel-test-realistic-101`, `-102`, `-107`, `-108`, `barrel-test-volatile-103`, `-109`, `barrel-test-crisis-104`, `-110`, `barrel-test-fire-105` (random fire off, 30% fire at week 150), `barrel-test-boom-106` (boom then glut at week 120) |
 
 | Agent | Harness | Notes |
 |---|---|---|
@@ -582,7 +582,7 @@ barrel-bench/
 │       └── errors.py           # Refused
 ├── harnesses/distillery-operator/   # notebook | summary | window context; mock_model.py
 ├── verifiers/enterprise-value/      # dollar score, vetoes, named scores
-├── tasks/                           # 4 dev + 6 test worlds
+├── tasks/                           # 4 dev + 10 test worlds
 ├── agents/                          # 4 real-model Agents + mock-operator
 ├── benchmarks/{barrel,barrel-dev}/
 ├── scripts/new_task.py              # write a Task from flags
