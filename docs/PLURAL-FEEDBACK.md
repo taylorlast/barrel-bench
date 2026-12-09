@@ -24,7 +24,7 @@ distillery simulation:
 |---|---|---|
 | **Environment + 13 Apps** | ✅ Works | `plural env validate barrel` passes |
 | **Verifier + scoring** | ✅ Works | `plural verifier validate enterprise-value` passes |
-| **Benchmark validation** | ✅ Works | `plural benchmark validate barrel` passes with probes (do-nothing and echo agents fail correctly) |
+| **Benchmark validation** | ✅ Valid | `plural benchmark validate barrel` reports the Benchmark valid. Its do-nothing and echo probes need `plural` importable by the `python` that starts the App host; in a sandbox where that's another interpreter they report "could not run", which is a Plural limitation, not a Barrel failure |
 | **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds in 46s |
 | **Counterparty timeout** | ✅ Fixed | `end_week` and `place_call` now have `timeout_seconds=600` |
 | **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass |
@@ -41,17 +41,21 @@ plural run --task barrel-dev-calm-1 --agent notebook-operator
 plural run --benchmark barrel-dev --agent summary-operator
 ```
 
-#### ❌ Multi-Agent Barrel: Blocked
+#### ❌ Multi-Agent Barrel: Not yet
 
-Plural 0.39.0 still cannot run several competing distilleries in one world:
+Re-verified on 0.39.0 by re-running `spikes/multiagent/` (9 Dec 2026). Two of the original
+blockers are fixed; the ones that remain are about fairness and wall time, not about
+whether a party can run at all.
 
-| Blocker | Why it matters | Status |
+| Item | Status on 0.39.0 | Evidence |
 |---|---|---|
-| **M1: Benchmarks refuse parties** | Can't publish or rank multi-agent results | Still open |
-| **M2: Shared party on local Runtime** | Can't develop without Docker | Bug, still open |
-| **M3: Global host lock** | All seats' actions run serially; wall time explodes | Still open |
+| **M1: Benchmarks refuse parties** | ✅ **Fixed** | `refusals`: a Benchmark accepts a party Task once the Task pins `party_size` (and, with only number checks, names a `primary_metric`) |
+| **M2: Shared party on local Runtime** | ⚠️ **Partly fixed** | Seat folders are now mapped into the local sandbox. But each seat's `HOME`/`TMPDIR` still point at `/workspace/seats/<seat>` on the real filesystem, so a Harness that writes to `$HOME` fails (`No such file or directory: '/workspace/seats/seat_1/seat-log.json'`). The spike still needs `PATCH_LOCAL=1` |
+| **M3: Global host lock** | ❌ Open | `lock`: two simultaneous 4 s actions take ~8 s more wall time than the no-sleep run, consistent with running one at a time |
+| **M5: A dead seat is hidden** | ❌ Open, **confirmed** | `quit`: seat_1 hits `harness execution timed out`, yet the Trial reports `succeeded` with `stop_reason: agent_finished` |
+| **M10: Hook names not reserved** | ❌ Open, **confirmed** | An `@action` named `observe` or `turn` is accepted, and the model is shown the *hook's* docstring as the tool's description |
 
-The spike in `spikes/multiagent/` confirms M1 and M2 remain unchanged in 0.39.0.
+The other M-items were not re-run; see the table further down.
 
 ### Item Status Summary (0.39.0)
 
@@ -79,14 +83,18 @@ All single-agent blockers have been addressed:
 | 13 | Partly | `response_format` exists; gateway unverified |
 | 16 | **Fixed** | `episode.usage.cost_usd` works |
 
-#### (c) Multi-agent only (all 16 M-items remain open)
+#### (c) Multi-agent only
 
 | Item | Status | Evidence |
 |---|---|---|
-| M1 | Open | Spike: "Task is played by several Agents... Benchmarks for several Agents are coming soon" |
-| M2 | Bug | Spike: seat folders created on real filesystem |
-| M3 | Open | Source: single `RLock` in `apps/daemon.py` |
-| M4-M16 | Open | Not re-verified; no changes observed |
+| M1 | **Fixed** | Spike `refusals`: accepted with `party_size` |
+| M2 | Partly fixed | Seat folders mapped; seat `HOME`/`TMPDIR` not mapped on the local Runtime |
+| M3 | Open | Spike `lock`; single lock in the App host |
+| M5 | Open, confirmed | Spike `quit`: Trial `succeeded` while a seat timed out |
+| M10 | Open, confirmed | `@action observe` accepted; hook docstring leaks into the tool description |
+| M11 | Open | `timeout_seconds` is enforced only by the built-in loop; `wait_for_turn()` has no timeout |
+| M12 | Open | Every action still runs a `python -m plural.apps.daemon` subprocess |
+| M4, M6–M9, M13–M16 | Not re-run | No relevant changes found in the 0.39.0 source |
 
 ### New 0.39.0 Features: Evaluation
 
@@ -103,7 +111,8 @@ control. Adopting Persona would mean either:
 1. Parsing Persona's reply and clamping it (adds latency, risks format errors)
 2. Moving clamping instructions into the Persona prompt (leaks hidden bounds to transcripts)
 
-Neither is better than the current design. Persona remains available for simpler use cases.
+Neither is better than the current design. Option 2 becomes viable once Plural treats a
+persona's instructions as private, like State (raised with Plural for 1.0). Persona remains available for simpler use cases.
 
 #### Environment clock/horizon (0.27)
 **Not adopted.** Barrel's weekly cycle uses an explicit `end_week` action that:
@@ -111,7 +120,7 @@ Neither is better than the current design. Persona remains available for simpler
 - Runs all counterparty negotiations in one call
 - Acts as a barrier in multi-agent mode
 
-The SDK's clock has units (second/minute/hour/day) but not week, and its `wait` action is for
+The SDK's clock has units (second/minute/hour/day) but not week (a `week` unit is planned for Plural 1.0), and its `wait` action is for
 event-driven rather than explicit-advance patterns. Barrel's design is more natural for a
 business sim where the agent decides when to close the week.
 

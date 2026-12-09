@@ -629,11 +629,16 @@ The longer write-up, with a proposed API for each item, is
 - **`plural.sim.Persona` (0.27):** Available but not adopted; Barrel's clamping/replay logic is more complex.
 - **Environment clock/horizon (0.27):** Available but Barrel's weekly cycle is explicit (`end_week` action).
 
-**Multi-agent Barrel (competing distilleries) is blocked.** Plural 0.39.0 still:
-- Refuses parties in Benchmarks (M1).
-- Has a shared party bug on `Runtime.local()` (M2).
-- Runs all seats' actions one at a time behind one host lock (M3).
-- Treats "simultaneous" turns as first come, first served (M4).
+**Multi-agent Barrel (competing distilleries) isn't ready yet.** Re-checked on 0.39.0:
+- Benchmarks now accept parties (M1 fixed).
+- A shared party on `Runtime.local()` mostly works, but seat `HOME` folders aren't mapped (M2, partly fixed).
+- All seats' actions still run one at a time behind one host lock (M3).
+- A seat that dies is hidden: the Trial still reports success (M5).
+
+**Verified results.** Barrel's Environment uses `runtime: {provider: local}` so it runs anywhere
+without Docker. Local runs show "Not verified: ran with the local Runtime". For results you
+publish or compare across teams, switch `provider` to `docker` or `daytona` and run signed in to
+a project bound to pluralintel.com.
 
 See [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md) for the full status of all 32 items and the primitives we'd need.
 

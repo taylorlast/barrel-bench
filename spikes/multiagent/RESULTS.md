@@ -1,3 +1,19 @@
+# Re-run on plural 0.39.0 (9 Dec 2026)
+
+Same box limits as below: no model key, local Runtime, stub Harness. The spike's Verifier now
+declares `total_cash` as a number check, and the Task pins `party_size: 2`.
+
+| Experiment | 0.39.0 result | Change from 0.25.0 |
+|---|---|---|
+| `refusals` | A Benchmark **accepts** the party Task (it needs `party_size` and a `primary_metric`). Isolated parties on local and oversized parties are still refused, with clear messages. | M1 fixed |
+| any party, unpatched | Seat folders are now created inside the local sandbox, but the stub Harness still fails writing `$HOME/seat-log.json`: `HOME` is `/workspace/seats/seat_1`, which the local Runtime doesn't map. | M2 partly fixed |
+| `lock` (patched) | Succeeds; wall time 17.2 s against 8.8 s for `badargs`, consistent with the two 4 s actions running one after the other. | M3 unchanged |
+| `slow` (patched) | Succeeds in 53.3 s; the 45 s action isn't cut off at the 30 s default. | M11 unchanged |
+| `quit` (patched) | Trial status **`succeeded`**, `stop_reason: agent_finished`, while seat_1's error is `harness execution timed out`. | M5 unchanged |
+| `@action observe` | Accepted; the tool's description shown to the model is the `observe` hook's docstring. | M10 unchanged |
+
+The 0.25.0 results follow for reference.
+
 # Multi-agent spike on plural 0.25.0 and 0.39.0
 
 Throwaway probe, not part of Barrel. Two seats share one episode through `Party(min=2, max=2,

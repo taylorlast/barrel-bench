@@ -55,7 +55,7 @@ def per_seat(episode):
     cash = (episode.state or {}).get("cash", {})
     def seat_of(st):
         return st.get("seat") if isinstance(st, dict) else getattr(st, "seat", None)
-    seat_scores = {s: {"cash": float(cash.get(s, 0.0))} for s in episode.seats}
+    seat_scores = {s: {"total_cash": float(cash.get(s, 0.0))} for s in episode.seats}
     total_cash = sum(cash.get(s, 0.0) for s in episode.seats)
     print("VERIFIER usage:", episode.usage, "seats:", episode.seats,
           "steps/seat:", {s: sum(1 for st in episode.trajectory if seat_of(st) == s) for s in episode.seats})
@@ -77,6 +77,7 @@ def build(experiment, mode="any", isolation="shared", extra_apps=(), max_seconds
         checks=[{"name": "total_cash", "number": True, "direction": "higher"}],
     )
     task = Task(name=f"spike-{experiment}", instructions="spike", environment=env, verifiers=(ver,),
+                party_size=2,
                 initial_state={"market": {"mode": mode, "experiment": experiment, "weeks": weeks}})
     ctx = CatalogContext(ModelCatalog(entries=[ModelSpec(id="offline/deterministic")]))
     h = load_harness_directory(HERE / "seat_harness")
@@ -119,7 +120,7 @@ def refusals():
     results = {}
     task, ctx, a, b = build("refusal")
     try:
-        Benchmark(name="b", version="0.0.1", tasks=(task,))
+        Benchmark(name="b", version="0.0.1", tasks=(task,), primary_metric="total_cash")
         results["benchmark_with_party"] = "accepted"
     except Exception as exc:  # noqa: BLE001
         results["benchmark_with_party"] = f"{type(exc).__name__}: {exc}"[:400]
