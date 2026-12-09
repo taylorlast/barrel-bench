@@ -1,12 +1,12 @@
-"""A model-driven Harness for long Barrel episodes with pluggable context management.
+"""A model-driven Harness for long Barrel episodes with pluggable memory management.
 
 Nothing here decides for the Agent: every Environment action comes from the model's tool
-calls. The Harness only decides what the model sees each turn (config ``context``):
+calls. The Harness only decides what the model sees each turn (config ``memory_mode``):
 
 - ``window``   system prompt + the last ``window_messages`` messages (cut on turn bounds).
 - ``summary``  full history until it passes ``summarize_at_chars``, then the model itself
                writes a running summary that replaces the old turns.
-- ``notebook`` each simulated week starts a fresh context: system prompt, the Agent's own
+- ``notebook`` each simulated week starts a fresh memory: system prompt, the Agent's own
                notebook (notebook_write/read/delete), and the new briefing. Turns within a
                week are kept. This is how a real operator works: notes, inbox, calendar.
 
@@ -23,7 +23,7 @@ from typing import Any
 from plural import Harness, HarnessResult
 
 DEFAULTS: dict[str, Any] = {
-    "context": "notebook", "window_messages": 40, "briefing": True, "notebook_max_chars": 12000,
+    "memory_mode": "notebook", "window_messages": 40, "briefing": True, "notebook_max_chars": 12000,
     "summarize_at_chars": 60000, "max_observation_chars": 6000, "max_idle_replies": 3,
     "max_model_turns": None, "temperature": None, "max_tokens": None, "model_client": "agent",
 }
@@ -41,7 +41,7 @@ NOTEBOOK_TOOLS = [
 ]
 
 STRATEGY_TEXT = {
-    "notebook": "Your context is reset every simulated week. Only your notebook (notebook_* tools), "
+    "notebook": "Your memory is reset every simulated week. Only your notebook (notebook_* tools), "
                 "the inbox and the briefing carry over, so write down plans and commitments.",
     "summary": "Older turns are periodically replaced with a summary you write.",
     "window": "You only see your most recent messages; use reminders and the inbox to remember.",
@@ -100,9 +100,9 @@ class DistilleryOperatorHarness(Harness):
             from pathlib import Path
             sys.path.insert(0, str(Path(__file__).parent))
         client = self._client(agent, cfg)
-        mode = str(cfg["context"])
+        mode = str(cfg["memory_mode"])
         if mode not in STRATEGY_TEXT:
-            raise ValueError(f"context must be one of {sorted(STRATEGY_TEXT)}, got {mode!r}")
+            raise ValueError(f"memory_mode must be one of {sorted(STRATEGY_TEXT)}, got {mode!r}")
         limit = int(cfg["max_observation_chars"])
         notebook = Notebook(int(cfg["notebook_max_chars"]))
         env_tools = environment.tools()

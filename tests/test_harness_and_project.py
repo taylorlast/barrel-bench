@@ -1,4 +1,4 @@
-"""distillery-operator context strategies with the mock model, plus project validation."""
+"""distillery-operator memory strategies with the mock model, plus project validation."""
 
 import os
 import shutil
@@ -43,31 +43,31 @@ class FakeEnv:
             return SimpleNamespace(observation=None, info={"error": str(e)}, done=False)
 
 
-def run(context, **cfg):
+def run(memory_mode, **cfg):
     h = DistilleryOperatorHarness()
     env = FakeEnv()
     agent = SimpleNamespace(instructions="run it",
-                            harness_config={"model_client": "mock", "context": context, **cfg})
+                            harness_config={"model_client": "mock", "memory_mode": memory_mode, **cfg})
     task = SimpleNamespace(instructions="do well")
     res = h.run(task, agent, env)
     return res, env
 
 
-@pytest.mark.parametrize("context", ["notebook", "summary", "window"])
-def test_context_strategies_play_to_the_end(context):
-    res, env = run(context, summarize_at_chars=4000, window_messages=8)
+@pytest.mark.parametrize("memory_mode", ["notebook", "summary", "window"])
+def test_memory_strategies_play_to_the_end(memory_mode):
+    res, env = run(memory_mode, summarize_at_chars=4000, window_messages=8)
     t = res.trajectory[0]
     assert env.w.done and res.metadata["stop_reason"] == "environment_done"
     assert t["refused"] > 0  # the mock's bad bottle call came back as feedback
-    assert (t["notebook"] != {}) == (context == "notebook")
+    assert (t["notebook"] != {}) == (memory_mode == "notebook")
 
 
-def test_unknown_context_rejected():
+def test_unknown_memory_mode_rejected():
     with pytest.raises(ValueError):
         run("telepathy")
 
 
-def test_window_context_is_bounded():
+def test_window_memory_is_bounded():
     seen = []
     orig = MockModel.complete
 
@@ -89,8 +89,15 @@ def _plural():
 
 @pytest.mark.skipif(_plural() is None, reason="plural CLI not installed")
 @pytest.mark.parametrize("kind,name", [("env", "barrel"), ("harness", "distillery-operator"),
-                                       ("verifier", "enterprise-value"), ("benchmark", "barrel"),
-                                       ("benchmark", "barrel-dev"), ("agent", "mock-operator")])
+                                       ("verifier", "enterprise-value"), ("agent", "mock-operator")])
 def test_plural_validate(kind, name):
     r = subprocess.run([_plural(), kind, "validate", name], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0 and "is valid" in r.stdout, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(_plural() is None, reason="plural CLI not installed")
+@pytest.mark.parametrize("name", ["barrel", "barrel-dev"])
+def test_plural_benchmark_validate_no_probes(name):
+    """Validate benchmark YAML without running probes (which require clean git state)."""
+    r = subprocess.run([_plural(), "benchmark", "validate", name, "--no-probes"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0 and "is valid" in r.stdout, r.stdout + r.stderr
