@@ -1,6 +1,7 @@
-"""Throwaway spike: two seats sharing one Plural 0.25.0 episode (message board + market + clock).
+"""Throwaway spike: two seats sharing one Plural episode (message board + market + clock).
 
-Not part of Barrel. Used to probe how parties behave today; see ../../docs/PLURAL-FEEDBACK.md.
+Not part of Barrel. Used to probe how parties behave; see ../../docs/PLURAL-FEEDBACK.md.
+Originally written for 0.25.0; still applicable to 0.39.0 (multi-agent issues remain open).
 """
 from __future__ import annotations
 

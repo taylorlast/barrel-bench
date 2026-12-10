@@ -8,7 +8,7 @@
 <p align="center">
   <b>A seven-year, week-by-week simulation of founding and running a craft whiskey distillery.</b><br>
   Permits, stills, barrels, regulators, distributors, bankers, fires, tariffs and gluts. No script, no hints, no undo.<br>
-  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.25.0.
+  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.39.0.
 </p>
 
 <p align="center">
@@ -435,7 +435,7 @@ Generate Tasks from the command line:
 python scripts/new_task.py barrel-test-7 --seed 7 --preset volatile --split test \
     --factor demand.volatility=2.0 --factor fire.enabled=false \
     --shock '{"week": 100, "event": "warehouse_fire", "share": 0.3}'
-python scripts/new_task.py --all        # rewrite the standard 10 Tasks
+python scripts/new_task.py --all        # rewrite the standard 14 Tasks
 ```
 
 or from Python, with `barrel_sim.Scenario.from_dict({...})` and `barrel_sim.World(scenario)`.
@@ -528,9 +528,9 @@ survivable but not easy, and luck matters.
 
 ```bash
 git clone <this repo> && cd barrel-bench
-uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.25.0" click pyyaml pytest
+uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.39.0" pyyaml pytest
 
-.venv/bin/python -m pytest -q                       # 41 tests, ~1 min
+.venv/bin/python -m pytest -q                       # 70 tests, ~1 min
 .venv/bin/plural env validate barrel                # also: task / verifier / harness / agent / benchmark validate NAME
 
 # Offline smoke run, no model key (deterministic mock model; scores ~$0 by design)
@@ -549,7 +549,7 @@ uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.
 | Benchmark | Tasks |
 |---|---|
 | `barrel-dev` | `barrel-dev-calm-1`, `barrel-dev-realistic-2`, `barrel-dev-volatile-3`, `barrel-dev-shutdown-4` (a 10-week shutdown during permitting) |
-| `barrel` (test) | `barrel-test-realistic-101`, `-102`, `barrel-test-volatile-103`, `barrel-test-crisis-104`, `barrel-test-fire-105` (random fire off, a 30% fire at week 150), `barrel-test-boom-106` (boom, then a glut at week 120) |
+| `barrel` (test) | `barrel-test-realistic-101`, `-102`, `-107`, `-108`, `barrel-test-volatile-103`, `-109`, `barrel-test-crisis-104`, `-110`, `barrel-test-fire-105` (random fire off, 30% fire at week 150), `barrel-test-boom-106` (boom then glut at week 120) |
 
 | Agent | Harness | Notes |
 |---|---|---|
@@ -582,7 +582,7 @@ barrel-bench/
 │       └── errors.py           # Refused
 ├── harnesses/distillery-operator/   # notebook | summary | window context; mock_model.py
 ├── verifiers/enterprise-value/      # dollar score, vetoes, named scores
-├── tasks/                           # 4 dev + 6 test worlds
+├── tasks/                           # 4 dev + 10 test worlds
 ├── agents/                          # 4 real-model Agents + mock-operator
 ├── benchmarks/{barrel,barrel-dev}/
 ├── scripts/new_task.py              # write a Task from flags
@@ -614,33 +614,32 @@ building the counterparty layer is in [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEED
 
 ---
 
-## 🔧 Notes on the Plural SDK (0.25.0)
+## 🔧 Notes on the Plural SDK (0.39.0)
 
 The longer write-up, with a proposed API for each item, is
 [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md). The short version:
 
-- **Several agents in one world.** Plural 0.25.0 has parties (seats, `turn()`, `observe(seat)`,
-  per-seat scores), but a Benchmark refuses them. Our spike in `spikes/multiagent/` also found these
-  problems:
-  - A shared party on `Runtime.local()` can't start.
-  - Every seat's actions run one at a time behind one host lock.
-  - "Simultaneous" moves are first come, first served.
-  - A seat that stops can deadlock the others while the Trial reports success.
-  - A Verifier can't see per-seat cost.
+**Single-agent Barrel is ready for live runs on 0.39.0.** Key fixes and adaptations:
+- **Verifier API (0.35):** `kind: deterministic` → `type: code`, returns `checks={}` instead of `score/scores`.
+- **Scoring model (0.36):** Benchmarks rank on a `number` metric (`net_ev_usd`); `pass_fail` gates control pass/fail.
+- **Rewards removed (0.33):** Only in training mode; Barrel's verifier adapted.
+- **`click` declared (0.39):** No longer needs separate pinning.
+- **harness_config.context (0.27):** Reserved for context policies; Barrel uses `memory_mode`.
+- **Counterparty timeout (0.39):** `end_week` and `place_call` now have `timeout_seconds=600` for LLM calls.
+- **`plural.sim.Persona` (0.27):** Available but not adopted; Barrel's clamping/replay logic is more complex.
+- **Environment clock/horizon (0.27):** Available but Barrel's weekly cycle is explicit (`end_week` action).
 
-  The feedback doc proposes the shared primitives Barrel needs: a message board, a tick scheduler,
-  per-seat state, an order book, contracts, a ledger, an event bus, counterparty seats and
-  reputation. It also proposes a seat-aware Benchmark scoring scheme.
-- There is no first-class counterparty primitive, no transcript replay, and no bill-to-environment
-  cost center. `ChatRequest` now has `seed` and `response_format`, but gateway support is unverified.
-  Barrel implements negotiation in `barrel_sim/negotiate.py`.
-- `click` is imported by the CLI but not declared as a dependency, so it is pinned in `pyproject.toml`.
-- Apps can't call each other. `Environment.on_step` covers cross-App effects, and `barrel_sim/registry.py` still shares one in-process World.
-- When action names clash, Plural prefixes them (`sales__status`). `call` is a reserved hook. `observe` and `turn` aren't reserved, so an action with one of those names silently replaces the hook.
-- The 53 tools trigger a "that is a lot for one model" warning. Agents can narrow them with `tools:` / `exclude:`.
-- Wrong argument names now come back as precise errors (fixed in 0.25.0).
-- There is no top-level `plural validate`. Validate per kind instead.
-- In plural 0.36+, Benchmarks can rank on a `number` metric like `net_ev_usd`; pass_fail gates still control pass/fail status.
-- The `harness_config.context` key is reserved for Plural's context policies; Barrel uses `memory_mode` instead.
+**Multi-agent Barrel (competing distilleries) isn't ready yet.** Re-checked on 0.39.0:
+- Benchmarks now accept parties (M1 fixed).
+- A shared party on `Runtime.local()` mostly works, but seat `HOME` folders aren't mapped (M2, partly fixed).
+- All seats' actions still run one at a time behind one host lock (M3).
+- A seat that dies is hidden: the Trial still reports success (M5).
+
+**Verified results.** Barrel's Environment uses `runtime: {provider: local}` so it runs anywhere
+without Docker. Local runs show "Not verified: ran with the local Runtime". For results you
+publish or compare across teams, switch `provider` to `docker` or `daytona` and run signed in to
+a project bound to pluralintel.com.
+
+See [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md) for the full status of all 32 items and the primitives we'd need.
 
 <p align="center"><sub>Drink responsibly. Simulate irresponsibly. 🥃</sub></p>

@@ -1,6 +1,8 @@
-"""Run the multi-agent spike experiments on plural 0.25.0 (Runtime.local, shared party, no model).
+"""Run the multi-agent spike experiments on plural 0.39.0 (Runtime.local, shared party, no model).
 
-    ../../.venv/bin/python run_spike.py [lock|quit|slow|badargs|roundrobin|refusals]
+Originally written for 0.25.0; updated for 0.39.0 API changes.
+
+    python run_spike.py [lock|quit|slow|badargs|roundrobin|refusals]
 """
 from __future__ import annotations
 
@@ -11,11 +13,11 @@ import time
 import traceback
 from pathlib import Path
 
-from plural import Benchmark, CatalogContext, Environment, Job, ModelCatalog, Party, Runtime, Task, VerifierOutput
-from plural.catalog import ModelSpec
+from plural import Benchmark, CodeVerifier, Environment, Job, Runtime, Task, VerifierOutput
+from plural.catalog import CatalogContext, ModelCatalog, ModelSpec
+from plural.environments import Party
 from plural.execution import JobStore
 from plural.project.resources import load_harness_directory
-from plural.verifiers import DeterministicVerifier
 
 sys.path.insert(0, str(Path(__file__).parent))
 from spike_env import Market, ShadowObserve  # noqa: E402
@@ -53,11 +55,15 @@ def per_seat(episode):
     cash = (episode.state or {}).get("cash", {})
     def seat_of(st):
         return st.get("seat") if isinstance(st, dict) else getattr(st, "seat", None)
-    seats = {s: float(cash.get(s, 0.0)) for s in episode.seats}
+    seat_scores = {s: {"total_cash": float(cash.get(s, 0.0))} for s in episode.seats}
+    total_cash = sum(cash.get(s, 0.0) for s in episode.seats)
     print("VERIFIER usage:", episode.usage, "seats:", episode.seats,
           "steps/seat:", {s: sum(1 for st in episode.trajectory if seat_of(st) == s) for s in episode.seats})
-    return VerifierOutput(score=sum(seats.values()) / max(1, len(seats)), seats=seats,
-                          evidence=(json.dumps({"cash": cash}),))
+    return VerifierOutput(
+        checks={"total_cash": total_cash / max(1, len(episode.seats))},
+        seats=seat_scores,
+        evidence=(json.dumps({"cash": cash}),),
+    )
 
 
 def build(experiment, mode="any", isolation="shared", extra_apps=(), max_seconds=60, weeks=2):
@@ -65,8 +71,13 @@ def build(experiment, mode="any", isolation="shared", extra_apps=(), max_seconds
                       apps=[Market(), *extra_apps], runtime=Runtime.local(),
                       party=Party(min=2, max=2, isolation=isolation),
                       limits={"max_turns": None, "max_seconds": max_seconds})
-    ver = DeterministicVerifier(name="steps-per-seat", check=per_seat)
+    ver = CodeVerifier(
+        name="steps-per-seat",
+        run=per_seat,
+        checks=[{"name": "total_cash", "number": True, "direction": "higher"}],
+    )
     task = Task(name=f"spike-{experiment}", instructions="spike", environment=env, verifiers=(ver,),
+                party_size=2,
                 initial_state={"market": {"mode": mode, "experiment": experiment, "weeks": weeks}})
     ctx = CatalogContext(ModelCatalog(entries=[ModelSpec(id="offline/deterministic")]))
     h = load_harness_directory(HERE / "seat_harness")
@@ -109,7 +120,7 @@ def refusals():
     results = {}
     task, ctx, a, b = build("refusal")
     try:
-        Benchmark(name="b", version="0.0.1", tasks=(task,))
+        Benchmark(name="b", version="0.0.1", tasks=(task,), primary_metric="total_cash")
         results["benchmark_with_party"] = "accepted"
     except Exception as exc:  # noqa: BLE001
         results["benchmark_with_party"] = f"{type(exc).__name__}: {exc}"[:400]
