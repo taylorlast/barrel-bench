@@ -1,6 +1,6 @@
-"""Run the multi-agent spike experiments on plural 0.39.0 (Runtime.local, shared party, no model).
+"""Run the multi-agent spike experiments on plural 0.40.0 (Runtime.local, shared party, no model).
 
-Originally written for 0.25.0; updated for 0.39.0 API changes.
+Originally written for 0.25.0; updated for 0.40.0 API changes.
 
     python run_spike.py [lock|quit|slow|badargs|roundrobin|refusals]
 """
@@ -20,7 +20,8 @@ from plural.execution import JobStore
 from plural.project.resources import load_harness_directory
 
 sys.path.insert(0, str(Path(__file__).parent))
-from spike_env import Market, ShadowObserve  # noqa: E402
+from spike_env import Market  # noqa: E402
+# ShadowObserve was removed: 0.40.0 now correctly refuses @action def observe() (M10 fixed)
 
 HERE = Path(__file__).parent
 
@@ -150,7 +151,8 @@ if __name__ == "__main__":
         elif which == "quit":
             run("quit", mode="round_robin", max_seconds=25)
         elif which == "badargs":
-            run("badargs", extra_apps=(ShadowObserve(),))
+            # ShadowObserve was removed: 0.40.0 now refuses @action def observe() (M10 fixed)
+            run("badargs")
         else:
             run(which)
     except Exception:
