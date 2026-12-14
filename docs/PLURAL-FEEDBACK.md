@@ -27,7 +27,7 @@ distillery simulation:
 | **Benchmark validation** | ✅ Valid | `plural benchmark validate barrel --probes` passes: do-nothing and echo probes correctly fail |
 | **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds in 56s |
 | **Counterparty timeout** | ✅ Fixed | `end_week` and `place_call` now have `timeout_seconds=600` |
-| **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass (64 pass, 6 skipped) |
+| **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all 70 pass |
 | **Reserved hook names** | ✅ **NEW in 0.40** | `observe`, `turn`, `step_info` are now reserved; `@action` with these names is refused |
 | **Env model cost** | ✅ **NEW in 0.40** | `EpisodeUsage.environment_cost_usd` tracks environment-side model costs |
 | **Env model transcripts** | ✅ **NEW in 0.40** | `Episode.personas` provides environment-side model transcripts |
@@ -57,7 +57,14 @@ now fixed (M1 and M10); the remaining issues are about fairness, wall time, and 
 | **M2: Shared party on local Runtime** | ⚠️ **Partly fixed** | Seat folders are mapped into the local sandbox, but `HOME`/`TMPDIR` still point to real filesystem |
 | **M3: Global host lock** | ❌ Open | All actions still run one at a time behind one host lock |
 | **M5: A dead seat is hidden** | ❌ Open | Trial reports `succeeded` while a seat timed out |
-| M4, M6–M9, M11–M16 | Not re-run | Expected unchanged from 0.39.0 |
+| **M4: No simultaneous moves** | ❌ Open | Source: no commit/reveal; `turn()` with several seats is "first come, first served" |
+| **M6: Per-seat cost invisible** | ❌ Open | Source: `EpisodeUsage` has no per-seat field |
+| **M7: Seat rotation** | ⚠️ Partly fixed | `Benchmark.seatings: rotate` exists; plays each Agent from every seat |
+| **M8: Interleaving not reproducible** | ❌ Open | Source: no deterministic tick order |
+| **M9: No per-seat tools/roles** | ❌ Open | Source: no `@action(seats=...)` or role filtering |
+| **M11: No wait_for_turn timeout** | ❌ Open | Source: `wait_for_turn()` has no deadline |
+| **M12: Subprocess overhead** | ❌ Open | Source: still `python -m plural.apps.daemon` per call |
+| **M13-M16** | ❌ Open | Source review: no relevant changes |
 
 ### Item Status Summary (0.40.0)
 
@@ -93,10 +100,15 @@ All single-agent blockers have been addressed:
 | M10 | ✅ **Fixed in 0.40** | `@action observe` refused with clear error |
 | M2 | Partly fixed | Seat folders mapped; seat `HOME`/`TMPDIR` not mapped on the local Runtime |
 | M3 | Open | Single lock in the App host |
+| M4 | Open | No simultaneous moves; `turn()` with several seats is "first come, first served" |
 | M5 | Open | Trial `succeeded` while a seat timed out |
-| M11 | Open | `timeout_seconds` is enforced only by the built-in loop; `wait_for_turn()` has no timeout |
-| M12 | Open | Every action still runs a `python -m plural.apps.daemon` subprocess |
-| M4, M6–M9, M13–M16 | Not re-run | No relevant changes found in the 0.40.0 source |
+| M6 | Open | No per-seat cost in `EpisodeUsage` |
+| M7 | ⚠️ Partly fixed | `Benchmark.seatings: rotate` exists but no Latin-square or rating model |
+| M8 | Open | Interleaving depends on model latency; not reproducible |
+| M9 | Open | No per-seat tools; no `@action(seats=...)` |
+| M11 | Open | `wait_for_turn()` has no timeout |
+| M12 | Open | Still `python -m plural.apps.daemon` subprocess per call |
+| M13-M16 | Open | Source review: no relevant changes |
 
 ### New 0.40.0 Features
 
@@ -105,15 +117,49 @@ All single-agent blockers have been addressed:
 - `name`: persona name
 - `model`: model used
 - `instructions`: persona instructions
-- `calls`: list of model calls made
+- `calls`: list of model calls made (including `input`, `output`, `mode`)
 
-This addresses item 3 (env-side model transcript). Barrel could adopt this for counterparty
-transcript logging, but currently uses its own JSONL format which includes clamping details.
+This addresses item 3 (env-side model transcript).
 
 #### EpisodeUsage.environment_cost_usd (NEW)
 Tracks environment-side model costs separately from agent costs. This addresses item 4 (env-side
-model cost invisible to scoring). Barrel's verifier can now use this directly instead of tracking
-costs manually.
+model cost invisible to scoring).
+
+#### Why Barrel does NOT wire into these features
+
+Barrel keeps its own counterparty logging (`World.negotiator.transcripts`) and cost tracking
+(`World.negotiator.cost_usd`) rather than using Plural's native `Episode.personas` and
+`environment_cost_usd`. Here's why:
+
+1. **Hidden bounds would leak.** Barrel's negotiation prompts include hidden economic constraints:
+   - "Term ranges you must stay inside: price between 10 and 15"
+   - Reservation prices, capacity limits, hidden constraints
+   - Goodwill scores and relationship state
+   
+   If we used `Persona`, these would appear in:
+   - `Episode.personas[name].instructions` (the persona's system prompt), or
+   - `Episode.personas[name].calls[n].input` (the user message, truncated to 2000 chars)
+   
+   Either way, hidden economics leak to Verifiers and the Inspector. While the Agent never sees
+   `Episode.personas` (it's "private like State"), the design goal is that NOBODY should see
+   the reservation prices, not even debuggers.
+
+2. **Barrel's replay/rule modes have different keying.** Barrel uses `decision_key()` based on
+   `(seed, party_id, week, intent, situation, model, temperature)`. Persona uses `call_key()`
+   based on `(persona, model, messages, seed)`. Switching to Persona would break replay
+   compatibility with existing transcripts.
+
+3. **Barrel's rule mode is more than a script.** Persona's `script` fallback is a simple callable
+   that returns a string. Barrel's rule-based mode computes decisions using economic models,
+   hidden bounds, goodwill, and constraints. It's not a text-generation fallback; it's the
+   deterministic backbone for CI and testing.
+
+4. **Determinism must be preserved.** `BARREL_FORCE_RULE=1` guarantees identical runs. Wiring
+   into Persona's recording and replay mechanisms would add variables that could break this.
+
+**What the Verifier sees instead:** Barrel's verifier reads `World.negotiator.cost_usd` from State
+and subtracts it from the Agent's model cost. This achieves the same goal (environment cost
+doesn't penalize the Agent) without exposing hidden bounds.
 
 #### plural validate (NEW)
 Top-level validation command that checks the entire project. This addresses item 9.
@@ -208,7 +254,7 @@ Severity is for multi-agent Barrel:
 | M4 | No simultaneous moves: `turn()` with several seats just means "first come, first served" | Open [spike] | High | Tick scheduler with commit/reveal action windows (P2) |
 | M5 | A seat that stops acting deadlocks a turn order; the Trial still reports `succeeded` | Open [spike] | High | Seat liveness, a forfeit policy, Trial status `degraded`, `wait_for_turn(timeout=)` |
 | M6 | A Verifier can't see per-seat cost; `episode.usage.cost_usd` is all seats summed | Open [source][spike] | High (dollar score) | `episode.seat_usage[seat]`, plus an environment cost center |
-| M7 | Seat order is fixed per Job, with no rotation; ranking is a mean of seat scores | Open [source] | High | `rotate_seats`, Latin-square seating, a rating model (C) |
+| M7 | Seat order is fixed per Job, with no rotation; ranking is a mean of seat scores | ⚠️ **Partly fixed in 0.40**: `Benchmark.seatings: rotate` exists | High | Latin-square seating, a rating model (C) |
 | M8 | Action interleaving depends on model latency, so a party episode isn't reproducible even with seeds | Open [spike] | High | Deterministic tick order (P2), recorded interleaving and replay (P11) |
 | M9 | Every seat gets the same tools; no per-seat roles or scopes | Open [source][spike] | Med | `@action(seats=...)` or `roles:`, plus a per-seat `actions()` filter |
 | M10 | `observe`, `turn` and `step_info` aren't reserved, so an `@action` with one of those names silently replaces the per-seat view | ✅ **Fixed in 0.40**: these are now in `_LIFECYCLE` and refused | n/a | Done |

@@ -13,9 +13,19 @@ Same box limits as below: no model key, local Runtime, stub Harness. The spike's
 **New in 0.40.0:**
 - **M1 fixed**: Benchmarks now accept party Tasks
 - **M10/item 8 fixed**: `observe`, `turn`, `step_info` are now reserved; an `@action` with one of those names is refused at App definition time
-- **Item 3 partly fixed**: `Episode.personas` provides environment-side model transcripts
+- **M7 partly fixed**: `Benchmark.seatings: rotate` plays each Agent from every seat
+- **Item 3 fixed**: `Episode.personas` provides environment-side model transcripts
 - **Item 4 fixed**: `EpisodeUsage.environment_cost_usd` tracks environment model costs
 - **Item 9 fixed**: `plural validate` is now a top-level command
+
+**Re-verified via source code (14 Dec 2026):**
+- **M4 open**: No commit/reveal; `turn()` with several seats is "first come, first served"
+- **M6 open**: `EpisodeUsage` has no per-seat field
+- **M8 open**: No deterministic tick order
+- **M9 open**: No `@action(seats=...)` or role filtering
+- **M11 open**: `wait_for_turn()` has no deadline
+- **M12 open**: Still `python -m plural.apps.daemon` per call
+- **M13-M16 open**: No relevant changes
 
 The ShadowObserve probe class was removed from spike_env.py since its purpose (testing M10) is now obsolete.
 
