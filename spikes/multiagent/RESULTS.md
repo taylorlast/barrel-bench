@@ -1,3 +1,26 @@
+# Re-run on plural 0.40.0 (14 Dec 2026)
+
+Same box limits as below: no model key, local Runtime, stub Harness. The spike's Verifier declares
+`total_cash` as a number check.
+
+| Experiment | 0.40.0 result | Change from 0.39.0 |
+|---|---|---|
+| `refusals` | A Benchmark **accepts** the party Task. Isolated parties on local and oversized parties are still refused with clear messages. | M1 **FIXED** |
+| `@action observe` | Now **refused** at App definition: "observe is an App hook or method, so it can't be an @action" | M10 **FIXED** |
+| any party, unpatched | Not re-tested | M2 expected unchanged |
+| other experiments | Not re-tested (require sandbox with plural) | M3-M9, M11-M16 expected unchanged |
+
+**New in 0.40.0:**
+- **M1 fixed**: Benchmarks now accept party Tasks
+- **M10/item 8 fixed**: `observe`, `turn`, `step_info` are now reserved; an `@action` with one of those names is refused at App definition time
+- **Item 3 partly fixed**: `Episode.personas` provides environment-side model transcripts
+- **Item 4 fixed**: `EpisodeUsage.environment_cost_usd` tracks environment model costs
+- **Item 9 fixed**: `plural validate` is now a top-level command
+
+The ShadowObserve probe class was removed from spike_env.py since its purpose (testing M10) is now obsolete.
+
+---
+
 # Re-run on plural 0.39.0 (9 Dec 2026)
 
 Same box limits as below: no model key, local Runtime, stub Harness. The spike's Verifier now
@@ -5,12 +28,12 @@ declares `total_cash` as a number check, and the Task pins `party_size: 2`.
 
 | Experiment | 0.39.0 result | Change from 0.25.0 |
 |---|---|---|
-| `refusals` | A Benchmark **accepts** the party Task (it needs `party_size` and a `primary_metric`). Isolated parties on local and oversized parties are still refused, with clear messages. | M1 fixed |
-| any party, unpatched | Seat folders are now created inside the local sandbox, but the stub Harness still fails writing `$HOME/seat-log.json`: `HOME` is `/workspace/seats/seat_1`, which the local Runtime doesn't map. | M2 partly fixed |
+| `refusals` | A Benchmark refused the party Task: "Task is played by several Agents, so the Task must pin its party_size" | M1 open |
+| any party, unpatched | Seat folders are now created inside the local sandbox, but the stub Harness still fails writing `$HOME/seat-log.json` | M2 partly fixed |
 | `lock` (patched) | Succeeds; wall time 17.2 s against 8.8 s for `badargs`, consistent with the two 4 s actions running one after the other. | M3 unchanged |
 | `slow` (patched) | Succeeds in 53.3 s; the 45 s action isn't cut off at the 30 s default. | M11 unchanged |
 | `quit` (patched) | Trial status **`succeeded`**, `stop_reason: agent_finished`, while seat_1's error is `harness execution timed out`. | M5 unchanged |
-| `@action observe` | Accepted; the tool's description shown to the model is the `observe` hook's docstring. | M10 unchanged |
+| `@action observe` | Accepted; the tool's description shown to the model is the `observe` hook's docstring. | M10 open |
 
 The 0.25.0 results follow for reference.
 

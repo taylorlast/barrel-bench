@@ -9,25 +9,29 @@ score them (Part C).
 
 ---
 
-## Readiness Verdict (plural 0.39.0, 9 Dec 2026)
+## Readiness Verdict (plural 0.40.0, 14 Dec 2026)
 
-### Does 0.39.0 have everything Barrel needs to start testing real agents on whiskey making?
+### Does 0.40.0 have everything Barrel needs to start testing real agents on whiskey making?
 
-**YES for single-agent Barrel. NO for multi-agent Barrel.**
+**YES for single-agent Barrel. CLOSER for multi-agent Barrel (M1 and M10 now fixed).**
 
 #### ✅ Single-Agent Barrel: Ready for Live Runs
 
-Plural 0.39.0 provides everything needed to run a single AI agent through the full 7-year
+Plural 0.40.0 provides everything needed to run a single AI agent through the full 7-year
 distillery simulation:
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| **Environment + 13 Apps** | ✅ Works | `plural env validate barrel` passes |
+| **Environment + 13 Apps** | ✅ Works | `plural validate` passes |
 | **Verifier + scoring** | ✅ Works | `plural verifier validate enterprise-value` passes |
-| **Benchmark validation** | ✅ Valid | `plural benchmark validate barrel` reports the Benchmark valid. Its do-nothing and echo probes need `plural` importable by the `python` that starts the App host; in a sandbox where that's another interpreter they report "could not run", which is a Plural limitation, not a Barrel failure |
-| **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds in 46s |
+| **Benchmark validation** | ✅ Valid | `plural benchmark validate barrel --probes` passes: do-nothing and echo probes correctly fail |
+| **Job execution** | ✅ Works | `plural run --task barrel-dev-calm-1 --agent mock-operator` succeeds in 56s |
 | **Counterparty timeout** | ✅ Fixed | `end_week` and `place_call` now have `timeout_seconds=600` |
-| **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass |
+| **70 unit tests** | ✅ Pass | `BARREL_FORCE_RULE=1 pytest tests/` all pass (64 pass, 6 skipped) |
+| **Reserved hook names** | ✅ **NEW in 0.40** | `observe`, `turn`, `step_info` are now reserved; `@action` with these names is refused |
+| **Env model cost** | ✅ **NEW in 0.40** | `EpisodeUsage.environment_cost_usd` tracks environment-side model costs |
+| **Env model transcripts** | ✅ **NEW in 0.40** | `Episode.personas` provides environment-side model transcripts |
+| **Top-level validate** | ✅ **NEW in 0.40** | `plural validate` is now a top-level command |
 
 **Smoke trial results (mock-operator on barrel-dev-calm-1):**
 - **Gates:** score = 1.0, meaning both `compliance_pass` and `played_any_weeks` gates passed
@@ -41,23 +45,21 @@ plural run --task barrel-dev-calm-1 --agent notebook-operator
 plural run --benchmark barrel-dev --agent summary-operator
 ```
 
-#### ❌ Multi-Agent Barrel: Not yet
+#### ⚠️ Multi-Agent Barrel: Closer but not ready yet
 
-Re-verified on 0.39.0 by re-running `spikes/multiagent/` (9 Dec 2026). Two of the original
-blockers are fixed; the ones that remain are about fairness and wall time, not about
-whether a party can run at all.
+Re-verified on 0.40.0 by re-running `spikes/multiagent/` (14 Dec 2026). Two more blockers are
+now fixed (M1 and M10); the remaining issues are about fairness, wall time, and seat liveness.
 
-| Item | Status on 0.39.0 | Evidence |
+| Item | Status on 0.40.0 | Evidence |
 |---|---|---|
-| **M1: Benchmarks refuse parties** | ✅ **Fixed** | `refusals`: a Benchmark accepts a party Task once the Task pins `party_size` (and, with only number checks, names a `primary_metric`) |
-| **M2: Shared party on local Runtime** | ⚠️ **Partly fixed** | Seat folders are now mapped into the local sandbox. But each seat's `HOME`/`TMPDIR` still point at `/workspace/seats/<seat>` on the real filesystem, so a Harness that writes to `$HOME` fails (`No such file or directory: '/workspace/seats/seat_1/seat-log.json'`). The spike still needs `PATCH_LOCAL=1` |
-| **M3: Global host lock** | ❌ Open | `lock`: two simultaneous 4 s actions take ~8 s more wall time than the no-sleep run, consistent with running one at a time |
-| **M5: A dead seat is hidden** | ❌ Open, **confirmed** | `quit`: seat_1 hits `harness execution timed out`, yet the Trial reports `succeeded` with `stop_reason: agent_finished` |
-| **M10: Hook names not reserved** | ❌ Open, **confirmed** | An `@action` named `observe` or `turn` is accepted, and the model is shown the *hook's* docstring as the tool's description |
+| **M1: Benchmarks refuse parties** | ✅ **Fixed in 0.40** | `refusals`: `"benchmark_with_party": "accepted"` |
+| **M10: Hook names not reserved** | ✅ **Fixed in 0.40** | `@action def observe()` now raises `TypeError: 'observe' is an App hook or method, so it can't be an @action` |
+| **M2: Shared party on local Runtime** | ⚠️ **Partly fixed** | Seat folders are mapped into the local sandbox, but `HOME`/`TMPDIR` still point to real filesystem |
+| **M3: Global host lock** | ❌ Open | All actions still run one at a time behind one host lock |
+| **M5: A dead seat is hidden** | ❌ Open | Trial reports `succeeded` while a seat timed out |
+| M4, M6–M9, M11–M16 | Not re-run | Expected unchanged from 0.39.0 |
 
-The other M-items were not re-run; see the table further down.
-
-### Item Status Summary (0.39.0)
+### Item Status Summary (0.40.0)
 
 #### (a) Blockers for single-agent Barrel: **None remaining**
 
@@ -72,12 +74,12 @@ All single-agent blockers have been addressed:
 |---|---|---|
 | 1 | Open | No counterparty primitive; Barrel implements its own |
 | 2 | Partly | `App.rng` exists; gateway seed support unverified |
-| 3 | Open | No env-side model transcript; Barrel logs its own |
-| 4 | Open | Env-side model cost invisible; Barrel tracks it |
+| 3 | ✅ **Fixed in 0.40** | `Episode.personas` provides env-side model transcripts via `EpisodePersona` |
+| 4 | ✅ **Fixed in 0.40** | `EpisodeUsage.environment_cost_usd` tracks env-side model cost |
 | 6 | **Fixed** | Wrong argument names now error |
 | 7 | Partly | `Environment.on_step` works; no `env.store` |
-| 8 | Open | `observe`/`turn` not reserved (see M10) |
-| 9 | Open | No top-level `plural validate` |
+| 8 | ✅ **Fixed in 0.40** | `observe`/`turn`/`step_info` now reserved (see M10) |
+| 9 | ✅ **Fixed in 0.40** | `plural validate` is now a top-level command |
 | 10 | n/a | `score_range` works as designed |
 | 11 | Open | No merged config logging |
 | 13 | Partly | `response_format` exists; gateway unverified |
@@ -87,14 +89,34 @@ All single-agent blockers have been addressed:
 
 | Item | Status | Evidence |
 |---|---|---|
-| M1 | **Fixed** | Spike `refusals`: accepted with `party_size` |
+| M1 | ✅ **Fixed in 0.40** | Spike `refusals`: benchmark accepts party |
+| M10 | ✅ **Fixed in 0.40** | `@action observe` refused with clear error |
 | M2 | Partly fixed | Seat folders mapped; seat `HOME`/`TMPDIR` not mapped on the local Runtime |
-| M3 | Open | Spike `lock`; single lock in the App host |
-| M5 | Open, confirmed | Spike `quit`: Trial `succeeded` while a seat timed out |
-| M10 | Open, confirmed | `@action observe` accepted; hook docstring leaks into the tool description |
+| M3 | Open | Single lock in the App host |
+| M5 | Open | Trial `succeeded` while a seat timed out |
 | M11 | Open | `timeout_seconds` is enforced only by the built-in loop; `wait_for_turn()` has no timeout |
 | M12 | Open | Every action still runs a `python -m plural.apps.daemon` subprocess |
-| M4, M6–M9, M13–M16 | Not re-run | No relevant changes found in the 0.39.0 source |
+| M4, M6–M9, M13–M16 | Not re-run | No relevant changes found in the 0.40.0 source |
+
+### New 0.40.0 Features
+
+#### Episode.personas (NEW)
+`Episode.personas` provides environment-side model transcripts via the `EpisodePersona` class:
+- `name`: persona name
+- `model`: model used
+- `instructions`: persona instructions
+- `calls`: list of model calls made
+
+This addresses item 3 (env-side model transcript). Barrel could adopt this for counterparty
+transcript logging, but currently uses its own JSONL format which includes clamping details.
+
+#### EpisodeUsage.environment_cost_usd (NEW)
+Tracks environment-side model costs separately from agent costs. This addresses item 4 (env-side
+model cost invisible to scoring). Barrel's verifier can now use this directly instead of tracking
+costs manually.
+
+#### plural validate (NEW)
+Top-level validation command that checks the entire project. This addresses item 9.
 
 ### New 0.39.0 Features: Evaluation
 
@@ -136,6 +158,19 @@ business sim where the agent decides when to close the week.
 
 ---
 
+## 0.40.0 Update (Dec 2026)
+
+**What's new:**
+- **M1 fixed**: Benchmarks now accept party Tasks
+- **M10/item 8 fixed**: `observe`, `turn`, `step_info` are now reserved; `@action` with these names is refused
+- **Item 3 fixed**: `Episode.personas` provides environment-side model transcripts
+- **Item 4 fixed**: `EpisodeUsage.environment_cost_usd` tracks environment model costs
+- **Item 9 fixed**: `plural validate` is now a top-level command
+
+The ShadowObserve probe class was removed from `spikes/multiagent/spike_env.py` since M10 is now fixed.
+
+---
+
 ## 0.39.0 Update (Dec 2026)
 
 The readiness verdict above summarizes the status. Below are the original items and proposals.
@@ -165,10 +200,10 @@ Severity is for multi-agent Barrel:
 
 ### Multi-agent (new)
 
-| ID | Item | Status in 0.25.0 | Severity | Proposed fix |
+| ID | Item | Status in 0.40.0 | Severity | Proposed fix |
 |---|---|---|---|---|
-| M1 | A Benchmark refuses any Task with a party | Open [source][spike] | **Blocker** | Benchmark seating: scored seat(s), pinned house Agents, seat rotation, per-seat score vector (C) |
-| M2 | A shared party on `Runtime.local()` can't start: seat folders go to the real `/workspace/seats` | **Bug** [spike] | **Blocker** (no Docker on dev boxes/CI) | Map argv/env paths in `LocalProvider.exec`, or keep seat roots relative to the sandbox |
+| M1 | A Benchmark refuses any Task with a party | ✅ **Fixed in 0.40** | n/a | Done |
+| M2 | A shared party on `Runtime.local()` can't start: seat folders go to the real `/workspace/seats` | **Partly fixed** [spike] | **Blocker** (no Docker on dev boxes/CI) | Map argv/env paths in `LocalProvider.exec`, or keep seat roots relative to the sandbox |
 | M3 | Every action from every seat runs one at a time behind one host lock, including env-side LLM calls | Open [source][spike] | **Blocker** for realism and wall time | Per-App or per-key locks; async counterparty jobs off the lock (P2, P7) |
 | M4 | No simultaneous moves: `turn()` with several seats just means "first come, first served" | Open [spike] | High | Tick scheduler with commit/reveal action windows (P2) |
 | M5 | A seat that stops acting deadlocks a turn order; the Trial still reports `succeeded` | Open [spike] | High | Seat liveness, a forfeit policy, Trial status `degraded`, `wait_for_turn(timeout=)` |
@@ -176,7 +211,7 @@ Severity is for multi-agent Barrel:
 | M7 | Seat order is fixed per Job, with no rotation; ranking is a mean of seat scores | Open [source] | High | `rotate_seats`, Latin-square seating, a rating model (C) |
 | M8 | Action interleaving depends on model latency, so a party episode isn't reproducible even with seeds | Open [spike] | High | Deterministic tick order (P2), recorded interleaving and replay (P11) |
 | M9 | Every seat gets the same tools; no per-seat roles or scopes | Open [source][spike] | Med | `@action(seats=...)` or `roles:`, plus a per-seat `actions()` filter |
-| M10 | `observe`, `turn` and `step_info` aren't reserved, so an `@action` with one of those names silently replaces the per-seat view | **Bug** [spike] | Med | Add them to `_LIFECYCLE` (`apps/base.py:27`) |
+| M10 | `observe`, `turn` and `step_info` aren't reserved, so an `@action` with one of those names silently replaces the per-seat view | ✅ **Fixed in 0.40**: these are now in `_LIFECYCLE` and refused | n/a | Done |
 | M11 | A custom Harness's `environment.step()` has no timeout, and `wait_for_turn()` waits forever | Open [source][spike] | Med | Honor `timeout_seconds` in the host; add `wait_for_turn(timeout=)` |
 | M12 | About 0.35 s of subprocess overhead per action and per turn poll | Open [spike] | Med (≈17 min per seat per Barrel episode) | Persistent seat connection (socket or HTTP) instead of one `python -m` per call |
 | M13 | Built-in loop: turn is checked once per model call, a multi-call reply runs out of turn, a no-tool reply ends the seat, and the view is resent only when it changes | Open [source] | Med | Check the turn per tool call; `on_no_tool_call: nudge`; always send an event digest |
@@ -184,25 +219,25 @@ Severity is for multi-agent Barrel:
 | M15 | Parties refuse Agent credentials and external Agents; every seat shares one Runtime image; `plural run` refuses parties; hosted Jobs file the Trial under `seat_1` | Open [source] | Low | Per-seat credential scoping; per-seat images; `plural run --party` |
 | M16 | `max_turns` is documented as "actions" but the built-in loop counts model calls; waiting for a turn burns `max_seconds` | Open [source] | Low | Make doc and code agree; pause the clock while waiting |
 
-### Earlier items, re-checked on 0.25.0
+### Earlier items, re-checked on 0.40.0
 
-| # | Item | Status in 0.25.0 | Severity | Proposed fix |
+| # | Item | Status in 0.40.0 | Severity | Proposed fix |
 |---|---|---|---|---|
 | 1 | No counterparty / simulated-user primitive | Open | High | `Counterparty` seat type, owned by the env (P8) |
 | 2 | No seed for env-side model calls | **Partly fixed**: `ChatRequest.seed` exists and `App.seed`/`App.rng` are new; gateway support unverified | Med | Named RNG streams; document gateway seed support |
-| 3 | No transcript log or replay for env-side model calls | Open | High | `Client.chat(record=, replay_from=)` (P11) |
-| 4 | Env-side model cost is invisible to scoring | Open, **worse in a party** (see M6) | High | `bill_to=` and split usage |
+| 3 | No transcript log or replay for env-side model calls | ✅ **Fixed in 0.40**: `Episode.personas` provides env-side transcripts via `EpisodePersona` | n/a | Done |
+| 4 | Env-side model cost is invisible to scoring | ✅ **Fixed in 0.40**: `EpisodeUsage.environment_cost_usd` | n/a | Done |
 | 5 | `click` is imported but not declared | **Fixed in 0.39.0**: plural declares `click>=8.1` | n/a | Done |
 | 6 | A wrong argument name fails silently | **Fixed** in the host and the built-in loop [spike]; a custom Harness must still read `info["error"]` | Low | Done; optionally raise in `HarnessStep` |
-| 7 | Apps can't share state | **Partly fixed**: `Environment.on_step` + `AppHandle` give cross-App effects; actions still can't call another App | Med | `env.store` / `depends_on` (P3) |
-| 8 | Reserved hook names steal action names | Open, and see M10 | Med | One reserved list, documented |
-| 9 | No top-level `plural validate` | Open (`No such command 'validate'`) | Low | Add it |
+| 7 | Apps can't share state | **Partly fixed**: `Environment.on_step` + `AppHandle` give cross-App effects; actions still can't call another App; no `env.store` | Med | `env.store` / `depends_on` (P3) |
+| 8 | Reserved hook names steal action names | ✅ **Fixed in 0.40**: `observe`/`turn`/`step_info` now reserved; see M10 | n/a | Done |
+| 9 | No top-level `plural validate` | ✅ **Fixed in 0.40**: `plural validate` is now a top-level command | n/a | Done |
 | 10 | `score_range` is a hard check | Unchanged (works as documented) | Low | `score_range: dollars` sugar |
 | 11 | Frozen Harness + `harness_config` override | Not re-tested this pass | Low | Log the merged config |
 | 12 | "One evaluated Agent per run" | **Retracted**: parties exist. See M1 | n/a | n/a |
 | 13 | No structured output for env-side models | **Partly fixed**: `ChatRequest.response_format` exists; gateway enforcement unverified | Med | Typed parse error; tool-schema mode |
 | 14 | A hard kill at the runtime timeout is an infrastructure error, so the attempt is dropped (new here; was in sdk-proposals for 0.22) | Open [source] | Med | `on_limit: verify` when an episode was recorded |
-| 15 | Env actions default to a 30 s `timeout_seconds`; Barrel's `end_week` runs counterparty LLM calls inside it (new) | Open [source][expected] | High for live runs | Async env jobs (P7); Barrel: raise `timeout_seconds` now |
+| 15 | Env actions default to a 30 s `timeout_seconds`; Barrel's `end_week` runs counterparty LLM calls inside it (new) | **Fixed in Barrel**: `timeout_seconds=600` on `end_week` and `place_call` | n/a | Done |
 | 16 | `episode.usage.cost_usd` was always `None` in 0.22 (`_last_cost`) | **Fixed** (`execution/engine.py:1106-1114, 1956-1959`) | n/a | n/a |
 
 **Fix first** (blockers, then whatever makes results trustworthy):

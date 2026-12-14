@@ -8,7 +8,7 @@
 <p align="center">
   <b>A seven-year, week-by-week simulation of founding and running a craft whiskey distillery.</b><br>
   Permits, stills, barrels, regulators, distributors, bankers, fires, tariffs and gluts. No script, no hints, no undo.<br>
-  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.39.0.
+  Built on <a href="https://pypi.org/project/plural/">Plural</a> 0.40.0.
 </p>
 
 <p align="center">
@@ -528,10 +528,10 @@ survivable but not easy, and luck matters.
 
 ```bash
 git clone <this repo> && cd barrel-bench
-uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.39.0" pyyaml pytest
+uv sync          # or: python -m venv .venv && .venv/bin/pip install "plural==0.40.0" pyyaml pytest
 
 .venv/bin/python -m pytest -q                       # 70 tests, ~1 min
-.venv/bin/plural env validate barrel                # also: task / verifier / harness / agent / benchmark validate NAME
+.venv/bin/plural validate                           # top-level validation of the whole project
 
 # Offline smoke run, no model key (deterministic mock model; scores ~$0 by design)
 .venv/bin/plural run --task barrel-dev-shutdown-4 --agent mock-operator
@@ -614,23 +614,28 @@ building the counterparty layer is in [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEED
 
 ---
 
-## 🔧 Notes on the Plural SDK (0.39.0)
+## 🔧 Notes on the Plural SDK (0.40.0)
 
 The longer write-up, with a proposed API for each item, is
 [docs/PLURAL-FEEDBACK.md](docs/PLURAL-FEEDBACK.md). The short version:
 
-**Single-agent Barrel is ready for live runs on 0.39.0.** Key fixes and adaptations:
+**Single-agent Barrel is ready for live runs on 0.40.0.** Key fixes and adaptations:
 - **Verifier API (0.35):** `kind: deterministic` → `type: code`, returns `checks={}` instead of `score/scores`.
 - **Scoring model (0.36):** Benchmarks rank on a `number` metric (`net_ev_usd`); `pass_fail` gates control pass/fail.
 - **Rewards removed (0.33):** Only in training mode; Barrel's verifier adapted.
 - **`click` declared (0.39):** No longer needs separate pinning.
 - **harness_config.context (0.27):** Reserved for context policies; Barrel uses `memory_mode`.
 - **Counterparty timeout (0.39):** `end_week` and `place_call` now have `timeout_seconds=600` for LLM calls.
+- **Reserved hook names (0.40):** `observe`, `turn`, `step_info` are now reserved; an `@action` with one of those names is refused.
+- **Environment model cost (0.40):** `EpisodeUsage.environment_cost_usd` tracks environment-side model costs.
+- **Environment model transcripts (0.40):** `Episode.personas` provides environment-side model transcripts.
+- **Top-level validation (0.40):** `plural validate` is now a top-level command.
 - **`plural.sim.Persona` (0.27):** Available but not adopted; Barrel's clamping/replay logic is more complex.
 - **Environment clock/horizon (0.27):** Available but Barrel's weekly cycle is explicit (`end_week` action).
 
-**Multi-agent Barrel (competing distilleries) isn't ready yet.** Re-checked on 0.39.0:
-- Benchmarks now accept parties (M1 fixed).
+**Multi-agent Barrel (competing distilleries) is closer but not ready yet.** Re-checked on 0.40.0:
+- **M1 fixed:** Benchmarks now accept parties.
+- **M10 fixed:** `observe`, `turn`, `step_info` are now reserved; an `@action` with one of those names is refused at App definition.
 - A shared party on `Runtime.local()` mostly works, but seat `HOME` folders aren't mapped (M2, partly fixed).
 - All seats' actions still run one at a time behind one host lock (M3).
 - A seat that dies is hidden: the Trial still reports success (M5).

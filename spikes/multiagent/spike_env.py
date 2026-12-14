@@ -1,7 +1,10 @@
 """Throwaway spike: two seats sharing one Plural episode (message board + market + clock).
 
 Not part of Barrel. Used to probe how parties behave; see ../../docs/PLURAL-FEEDBACK.md.
-Originally written for 0.25.0; still applicable to 0.39.0 (multi-agent issues remain open).
+Originally written for 0.25.0; updated for 0.40.0.
+
+Note: ShadowObserve was removed because 0.40.0 now correctly refuses @action def observe().
+See M10/item 8 in PLURAL-FEEDBACK.md - this is now fixed.
 """
 from __future__ import annotations
 
@@ -86,10 +89,5 @@ class Market(App[BoardState]):
         return self.state.week >= self.state.weeks
 
 
-class ShadowObserve(App[BoardState]):
-    """Probe: an @action literally named `observe` (not in the reserved hook list)."""
-
-    @action
-    def observe(self, seat: str = "") -> str:  # type: ignore[override]
-        """Look around."""
-        return "action observe ran"
+# ShadowObserve was removed: 0.40.0 now correctly refuses @action def observe().
+# This fixes M10/item 8 in PLURAL-FEEDBACK.md.
